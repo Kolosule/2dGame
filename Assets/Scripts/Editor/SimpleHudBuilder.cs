@@ -214,22 +214,21 @@ public static class SimpleHudBuilder
 
     private static TeamScoreDisplay BuildTopBar(RectTransform root, HudToastFeed toast, out TextMeshProUGUI timer)
     {
-        var bar = Panel("TopBar", root, Top, new Vector2(0f, -12f), new Vector2(640f, 64f));
+        var bar = Panel("TopBar", root, Top, new Vector2(0f, -8f), new Vector2(390f, 40f));
 
         var team1 = Label("Team1Score", bar, "BLUE  0", HudStyle.SizeLarge, HudStyle.Team1,
-            TextAlignmentOptions.MidlineRight, true, Center, new Vector2(-195f, 0f), new Vector2(220f, 60f));
+            TextAlignmentOptions.MidlineRight, true, Center, new Vector2(-124f, 0f), new Vector2(130f, 40f));
         timer = Label("MatchTimer", bar, "10:00", HudStyle.SizeLarge, HudStyle.Text,
-            TextAlignmentOptions.Midline, true, Center, Vector2.zero, new Vector2(150f, 60f));
+            TextAlignmentOptions.Midline, true, Center, Vector2.zero, new Vector2(90f, 40f));
         var team2 = Label("Team2Score", bar, "0  RED", HudStyle.SizeLarge, HudStyle.Team2,
-            TextAlignmentOptions.MidlineLeft, true, Center, new Vector2(195f, 0f), new Vector2(220f, 60f));
+            TextAlignmentOptions.MidlineLeft, true, Center, new Vector2(124f, 0f), new Vector2(130f, 40f));
 
-        // The score is coins deposited, but a capture decides the match: say both, always.
-        Label("ObjectiveCaption", root, "TEAM COINS  ·  FIRST FLAG CAPTURE WINS", HudStyle.SizeTiny,
-            HudStyle.TextDim, TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -80f), new Vector2(700f, 24f));
+        // The score is coins deposited, but a capture decides the match: say so, always.
+        Label("ObjectiveCaption", root, "FIRST CAPTURE WINS", HudStyle.SizeTiny, HudStyle.TextDim,
+            TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -50f), new Vector2(300f, 16f));
 
-        var vanguard = Label("VanguardLine", root, "TEAM VANGUARD LOCKED  ·  NORMAL DAMAGE HERE",
-            HudStyle.SizeSmall, HudStyle.TextDim, TextAlignmentOptions.Midline, false, Top,
-            new Vector2(0f, -146f), new Vector2(900f, 28f));
+        var vanguard = Label("VanguardLine", root, "VANGUARD LOCKED", HudStyle.SizeTiny, HudStyle.TextDim,
+            TextAlignmentOptions.Midline, false, Top, new Vector2(0f, -88f), new Vector2(500f, 16f));
 
         var display = bar.gameObject.AddComponent<TeamScoreDisplay>();
         var so = new SerializedObject(display);
@@ -245,19 +244,18 @@ public static class SimpleHudBuilder
 
     private static FlagStatusDisplay BuildFlagStatus(RectTransform root)
     {
-        var row = Rect("FlagStatus", root, Top, new Vector2(0f, -108f), new Vector2(1000f, 34f));
-        var own = Label("YourFlag", row, "YOUR FLAG: SAFE", HudStyle.SizeBody, HudStyle.Text,
-            TextAlignmentOptions.MidlineRight, true, Center, new Vector2(-270f, 0f), new Vector2(480f, 34f));
-        var enemy = Label("EnemyFlag", row, "ENEMY FLAG: AT ENEMY BASE", HudStyle.SizeBody, HudStyle.Text,
-            TextAlignmentOptions.MidlineLeft, true, Center, new Vector2(270f, 0f), new Vector2(480f, 34f));
-        Label("Divider", row, "|", HudStyle.SizeBody, HudStyle.TextDim, TextAlignmentOptions.Midline, false,
-            Center, Vector2.zero, new Vector2(20f, 34f));
+        var row = Rect("FlagStatus", root, Top, new Vector2(0f, -66f), new Vector2(600f, 20f));
+        var own = Label("YourFlag", row, "YOUR FLAG: SAFE", HudStyle.SizeSmall, HudStyle.Text,
+            TextAlignmentOptions.MidlineRight, true, Center, new Vector2(-150f, 0f), new Vector2(280f, 20f));
+        var enemy = Label("EnemyFlag", row, "ENEMY FLAG: AT BASE", HudStyle.SizeSmall, HudStyle.Text,
+            TextAlignmentOptions.MidlineLeft, true, Center, new Vector2(150f, 0f), new Vector2(280f, 20f));
+        Label("Divider", row, "|", HudStyle.SizeSmall, HudStyle.TextDim, TextAlignmentOptions.Midline, false,
+            Center, Vector2.zero, new Vector2(20f, 20f));
 
         // Carrier hint sits low-centre, near the player's eyeline but clear of the bottom panels.
-        var hint = Panel("CarrierObjective", root, Bottom, new Vector2(0f, 220f), new Vector2(760f, 52f));
-        var hintText = Label("CarrierObjectiveText", hint, "TAKE THE FLAG TO YOUR BASE TO WIN",
-            HudStyle.SizeBody, HudStyle.Accent, TextAlignmentOptions.Midline, true, Center, Vector2.zero,
-            new Vector2(740f, 52f));
+        var hint = Panel("CarrierObjective", root, Bottom, new Vector2(0f, 110f), new Vector2(340f, 28f));
+        var hintText = Label("CarrierObjectiveText", hint, "BRING IT HOME TO WIN", HudStyle.SizeSmall,
+            HudStyle.Accent, TextAlignmentOptions.Midline, true, Center, Vector2.zero, new Vector2(330f, 28f));
         hint.gameObject.SetActive(false);
 
         var display = row.gameObject.AddComponent<FlagStatusDisplay>();
@@ -273,30 +271,29 @@ public static class SimpleHudBuilder
     private static HudToastFeed BuildMessages(RectTransform root, out TextMeshProUGUI matchMessage,
         out GameObject suddenDeath)
     {
-        var banner = Rect("SuddenDeathBanner", root, Top, new Vector2(0f, -184f), new Vector2(980f, 52f));
+        var banner = Rect("SuddenDeathBanner", root, Top, new Vector2(0f, -110f), new Vector2(420f, 28f));
         var bannerBg = banner.gameObject.AddComponent<Image>();
         bannerBg.sprite = uiSprite;
         bannerBg.type = Image.Type.Sliced;
         bannerBg.color = new Color(0.55f, 0.06f, 0.10f, 0.92f);
         bannerBg.raycastTarget = false;
-        Label("SuddenDeathText", banner, "SUDDEN DEATH  ·  NEXT CAPTURE WINS  ·  ALL ABILITIES MAXED",
-            HudStyle.SizeBody, HudStyle.Text, TextAlignmentOptions.Midline, true, Center, Vector2.zero,
-            new Vector2(960f, 52f));
+        Label("SuddenDeathText", banner, "SUDDEN DEATH  ·  NEXT CAPTURE WINS", HudStyle.SizeSmall, HudStyle.Text,
+            TextAlignmentOptions.Midline, true, Center, Vector2.zero, new Vector2(410f, 28f));
         banner.gameObject.SetActive(false);
         suddenDeath = banner.gameObject;
 
         // CTFGameManager toggles this object on/off around each flag event.
-        matchMessage = Label("MatchMessage", root, "BLUE FLAG HAS BEEN DROPPED!", 32, HudStyle.Text,
-            TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -250f), new Vector2(1200f, 44f));
+        matchMessage = Label("MatchMessage", root, "BLUE FLAG HAS BEEN DROPPED!", HudStyle.SizeBody, HudStyle.Text,
+            TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -146f), new Vector2(800f, 24f));
         matchMessage.gameObject.SetActive(false);
 
-        var toastRect = Rect("UnlockToast", root, Top, new Vector2(0f, -300f), new Vector2(900f, 44f));
+        var toastRect = Rect("UnlockToast", root, Top, new Vector2(0f, -172f), new Vector2(600f, 24f));
         var group = toastRect.gameObject.AddComponent<CanvasGroup>();
         group.alpha = 0f;
         group.blocksRaycasts = false;
         group.interactable = false;
-        var toastLabel = Label("UnlockToastLabel", toastRect, "QUICKER DASH LV 1 UNLOCKED", 30, HudStyle.Accent,
-            TextAlignmentOptions.Midline, true, Center, Vector2.zero, new Vector2(900f, 44f));
+        var toastLabel = Label("UnlockToastLabel", toastRect, "DASH LV 1 UNLOCKED", HudStyle.SizeBody,
+            HudStyle.Accent, TextAlignmentOptions.Midline, true, Center, Vector2.zero, new Vector2(600f, 24f));
 
         var feed = toastRect.gameObject.AddComponent<HudToastFeed>();
         var so = new SerializedObject(feed);
@@ -309,11 +306,11 @@ public static class SimpleHudBuilder
     private static void BuildCountdown(RectTransform root, out GameObject countdownRoot,
         out TextMeshProUGUI label, out TextMeshProUGUI number)
     {
-        var rect = Rect("Countdown", root, Center, new Vector2(0f, 80f), new Vector2(700f, 220f));
-        label = Label("CountdownLabel", rect, "MATCH STARTS IN", HudStyle.SizeLarge, HudStyle.TextDim,
-            TextAlignmentOptions.Midline, true, Center, new Vector2(0f, 70f), new Vector2(700f, 50f));
-        number = Label("CountdownNumber", rect, "3", HudStyle.SizeHuge + 24, HudStyle.Text,
-            TextAlignmentOptions.Midline, true, Center, new Vector2(0f, -30f), new Vector2(700f, 140f));
+        var rect = Rect("Countdown", root, Center, new Vector2(0f, 80f), new Vector2(400f, 120f));
+        label = Label("CountdownLabel", rect, "MATCH STARTS IN", HudStyle.SizeBody, HudStyle.TextDim,
+            TextAlignmentOptions.Midline, true, Center, new Vector2(0f, 40f), new Vector2(400f, 26f));
+        number = Label("CountdownNumber", rect, "3", HudStyle.SizeHuge, HudStyle.Text,
+            TextAlignmentOptions.Midline, true, Center, new Vector2(0f, -14f), new Vector2(400f, 84f));
         rect.gameObject.SetActive(false);
         countdownRoot = rect.gameObject;
     }
@@ -321,18 +318,17 @@ public static class SimpleHudBuilder
     private static HealthSegmentDisplay BuildStatusPanel(RectTransform root, out CoinDisplay coins)
     {
         const int segmentCount = 10;
-        var panel = Panel("StatusPanel", root, BottomLeft, new Vector2(24f, 24f), new Vector2(460f, 176f));
+        const float pad = 8f, segW = 16f, segGap = 2f;
+        var panel = Panel("StatusPanel", root, BottomLeft, new Vector2(16f, 16f), new Vector2(290f, 56f));
 
-        Label("HealthLabel", panel, "HEALTH", HudStyle.SizeTiny, HudStyle.TextDim, TextAlignmentOptions.MidlineLeft,
-            true, TopLeft, new Vector2(16f, -10f), new Vector2(200f, 22f));
-
-        var health = Rect("Health", panel, TopLeft, new Vector2(16f, -36f), new Vector2(428f, 28f));
+        var health = Rect("Health", panel, TopLeft, new Vector2(pad, -6f), new Vector2(290f - pad * 2f, 20f));
+        Label("HealthLabel", health, "HP", HudStyle.SizeTiny, HudStyle.TextDim, TextAlignmentOptions.MidlineLeft,
+            true, Left, Vector2.zero, new Vector2(24f, 20f));
         var segments = new Image[segmentCount];
-        const float segW = 30f, segGap = 3f;
         for (int i = 0; i < segmentCount; i++)
         {
-            var seg = Rect($"Segment{i + 1}", health, Left, new Vector2(i * (segW + segGap), 0f),
-                new Vector2(segW, 24f));
+            var seg = Rect($"Segment{i + 1}", health, Left, new Vector2(24f + i * (segW + segGap), 0f),
+                new Vector2(segW, 12f));
             var img = seg.gameObject.AddComponent<Image>();
             img.sprite = uiSprite;
             img.type = Image.Type.Filled;
@@ -342,8 +338,8 @@ public static class SimpleHudBuilder
             img.raycastTarget = false;
             segments[i] = img;
         }
-        var healthText = Label("HealthText", health, "100 / 100", HudStyle.SizeSmall, HudStyle.Text,
-            TextAlignmentOptions.MidlineRight, true, Right, Vector2.zero, new Vector2(90f, 28f));
+        var healthText = Label("HealthText", health, "100/100", HudStyle.SizeSmall, HudStyle.Text,
+            TextAlignmentOptions.MidlineRight, true, Right, Vector2.zero, new Vector2(64f, 20f));
 
         var healthDisplay = health.gameObject.AddComponent<HealthSegmentDisplay>();
         var hso = new SerializedObject(healthDisplay);
@@ -353,14 +349,13 @@ public static class SimpleHudBuilder
         hso.FindProperty("healthText").objectReferenceValue = healthText;
         hso.ApplyModifiedPropertiesWithoutUndo();
 
-        var coinRow = Rect("Coins", panel, TopLeft, new Vector2(16f, -86f), new Vector2(428f, 36f));
-        var count = Label("CoinCount", coinRow, "COINS  0", HudStyle.SizeBody, HudStyle.Accent,
-            TextAlignmentOptions.MidlineLeft, true, Left, Vector2.zero, new Vector2(180f, 36f));
-        var value = Label("CoinValue", coinRow, "WORTH 0", HudStyle.SizeSmall, HudStyle.Text,
-            TextAlignmentOptions.MidlineLeft, false, Left, new Vector2(190f, 0f), new Vector2(200f, 36f));
-        Label("CoinHint", panel, "Deposit coins at your base to score and unlock abilities", HudStyle.SizeTiny,
-            HudStyle.TextDim, TextAlignmentOptions.MidlineLeft, false, TopLeft, new Vector2(16f, -136f),
-            new Vector2(428f, 24f));
+        var coinRow = Rect("Coins", panel, TopLeft, new Vector2(pad, -30f), new Vector2(290f - pad * 2f, 20f));
+        var count = Label("CoinCount", coinRow, "COINS 0", HudStyle.SizeSmall, HudStyle.Accent,
+            TextAlignmentOptions.MidlineLeft, true, Left, Vector2.zero, new Vector2(90f, 20f));
+        var value = Label("CoinValue", coinRow, "(0)", HudStyle.SizeTiny, HudStyle.TextDim,
+            TextAlignmentOptions.MidlineLeft, false, Left, new Vector2(84f, 0f), new Vector2(60f, 20f));
+        Label("CoinHint", coinRow, "DEPOSIT AT BASE", HudStyle.SizeTiny, HudStyle.TextDim,
+            TextAlignmentOptions.MidlineRight, false, Right, Vector2.zero, new Vector2(130f, 20f));
 
         coins = coinRow.gameObject.AddComponent<CoinDisplay>();
         var cso = new SerializedObject(coins);
@@ -373,25 +368,22 @@ public static class SimpleHudBuilder
     private static List<BuffIconDisplay> BuildAbilitiesPanel(RectTransform root, HudToastFeed toast,
         out NextUpgradeDisplay nextUpgrade)
     {
-        const float cardW = 160f, cardH = 92f, gap = 8f, pad = 16f;
+        const float cardW = 88f, cardH = 46f, gap = 4f, pad = 8f;
         int cardCount = BuffUpgradePath.Order.Count;
         float width = pad * 2f + cardCount * cardW + (cardCount - 1) * gap;
-        var panel = Panel("AbilitiesPanel", root, BottomRight, new Vector2(-24f, 24f), new Vector2(width, 176f));
-
-        Label("AbilitiesLabel", panel, "ABILITIES", HudStyle.SizeTiny, HudStyle.TextDim,
-            TextAlignmentOptions.MidlineLeft, true, TopLeft, new Vector2(pad, -10f), new Vector2(200f, 22f));
+        var panel = Panel("AbilitiesPanel", root, BottomRight, new Vector2(-16f, 16f), new Vector2(width, 80f));
 
         var cards = new List<BuffIconDisplay>();
         for (int i = 0; i < cardCount; i++)
         {
             BuffId id = BuffUpgradePath.Order[i];
-            cards.Add(BuildAbilityCard(panel, id, new Vector2(pad + i * (cardW + gap), -36f),
+            cards.Add(BuildAbilityCard(panel, id, new Vector2(pad + i * (cardW + gap), -pad),
                 new Vector2(cardW, cardH), toast));
         }
 
-        var next = Label("NextUnlock", panel, "NEXT UNLOCK: EXTRA JUMP LV 1  ·  DEPOSIT 5 MORE",
-            HudStyle.SizeSmall, HudStyle.Text, TextAlignmentOptions.MidlineLeft, true, TopLeft,
-            new Vector2(pad, -136f), new Vector2(width - pad * 2f, 28f));
+        var next = Label("NextUnlock", panel, "NEXT: JUMP LV 1 · 5 MORE", HudStyle.SizeTiny, HudStyle.Text,
+            TextAlignmentOptions.MidlineLeft, true, TopLeft, new Vector2(pad, -cardH - pad - 4f),
+            new Vector2(width - pad * 2f, 16f));
         nextUpgrade = next.gameObject.AddComponent<NextUpgradeDisplay>();
         var so = new SerializedObject(nextUpgrade);
         so.FindProperty("nextText").objectReferenceValue = next;
@@ -413,24 +405,20 @@ public static class SimpleHudBuilder
         bg.raycastTarget = false;
 
         // Top strip is the colour cue: dim while locked, the ability's accent once unlocked.
-        var strip = Rect("AccentStrip", card, TopLeft, Vector2.zero, new Vector2(size.x, 4f)).gameObject
+        var strip = Rect("AccentStrip", card, TopLeft, Vector2.zero, new Vector2(size.x, 3f)).gameObject
             .AddComponent<Image>();
         strip.color = HudStyle.Locked;
         strip.raycastTarget = false;
 
         var name = Label("Name", card, HudStyle.BuffName(id), HudStyle.SizeTiny, HudStyle.Text,
-            TextAlignmentOptions.MidlineLeft, true, TopLeft, new Vector2(8f, -8f), new Vector2(size.x - 16f, 20f));
-        var tier = Label("Tier", card, "LOCKED", HudStyle.SizeSmall, HudStyle.TextDim,
-            TextAlignmentOptions.MidlineLeft, true, TopLeft, new Vector2(8f, -30f), new Vector2(size.x - 16f, 24f));
+            TextAlignmentOptions.MidlineLeft, true, TopLeft, new Vector2(6f, -5f), new Vector2(size.x - 12f, 14f));
+        var tier = Label("Tier", card, "LOCKED", HudStyle.SizeTiny, HudStyle.TextDim,
+            TextAlignmentOptions.MidlineLeft, true, TopLeft, new Vector2(6f, -20f), new Vector2(size.x - 12f, 14f));
 
-        TextMeshProUGUI cooldownText = null;
-        Image cooldownFill = null;
-        if (hasCooldown)
-        {
-            cooldownText = Label("Cooldown", card, "READY", 14, HudStyle.Good, TextAlignmentOptions.MidlineLeft,
-                true, TopLeft, new Vector2(8f, -56f), new Vector2(size.x - 16f, 18f));
-            cooldownFill = Bar("CooldownBar", card, new Vector2(8f, -78f), new Vector2(size.x - 16f, 6f), accent);
-        }
+        // Cooldown is the bar alone: full = ready, empty while stealth is still locked.
+        Image cooldownFill = hasCooldown
+            ? Bar("CooldownBar", card, new Vector2(6f, -size.y + 8f), new Vector2(size.x - 12f, 3f), accent)
+            : null;
 
         var display = card.gameObject.AddComponent<BuffIconDisplay>();
         var so = new SerializedObject(display);
@@ -438,7 +426,7 @@ public static class SimpleHudBuilder
         so.FindProperty("displayName").stringValue = "";
         so.FindProperty("nameText").objectReferenceValue = name;
         so.FindProperty("tierText").objectReferenceValue = tier;
-        so.FindProperty("cooldownText").objectReferenceValue = cooldownText;
+        so.FindProperty("cooldownText").objectReferenceValue = null;
         so.FindProperty("requiresUnlock").boolValue = id == BuffId.Stealth;
         so.FindProperty("icon").objectReferenceValue = strip;
         so.FindProperty("lockedColor").colorValue = HudStyle.Locked;
@@ -459,27 +447,26 @@ public static class SimpleHudBuilder
         // already dims the HUD. A dim layer here would dim the scoreboard as well.
 
         // Top card; the scoreboard (auto-shown in PostMatch) fills the space below it.
-        var card = Panel("ResultsContent", panel, Top, new Vector2(0f, -30f), new Vector2(900f, 250f));
+        var card = Panel("ResultsContent", panel, Top, new Vector2(0f, -20f), new Vector2(520f, 160f));
         card.GetComponent<Image>().color = HudStyle.Card;
 
-        winner = Label("WinnerText", card, "BLUE WINS!", HudStyle.SizeTitle + 8, HudStyle.Accent,
-            TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -12f), new Vector2(860f, 76f));
-        finalScore = Label("FinalScoreText", card, "BLUE  0   —   0  RED", HudStyle.SizeLarge - 4, HudStyle.Text,
-            TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -88f), new Vector2(860f, 48f));
+        winner = Label("WinnerText", card, "BLUE WINS!", HudStyle.SizeTitle, HudStyle.Accent,
+            TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -8f), new Vector2(500f, 48f));
+        finalScore = Label("FinalScoreText", card, "BLUE  0   —   0  RED", HudStyle.SizeBody + 4, HudStyle.Text,
+            TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -56f), new Vector2(500f, 30f));
         returnCountdown = Label("ReturnCountdownText", card, "Returning to lobby in 20…", HudStyle.SizeSmall,
-            HudStyle.TextDim, TextAlignmentOptions.Midline, false, Top, new Vector2(0f, -138f),
-            new Vector2(860f, 30f));
+            HudStyle.TextDim, TextAlignmentOptions.Midline, false, Top, new Vector2(0f, -88f),
+            new Vector2(500f, 20f));
 
-        var buttonRect = Rect("ReturnToLobbyButton", card, Top, new Vector2(0f, -178f), new Vector2(300f, 54f));
+        var buttonRect = Rect("ReturnToLobbyButton", card, Top, new Vector2(0f, -116f), new Vector2(200f, 34f));
         var buttonImage = buttonRect.gameObject.AddComponent<Image>();
         buttonImage.sprite = uiSprite;
         buttonImage.type = Image.Type.Sliced;
         buttonImage.color = new Color(0.20f, 0.45f, 0.85f, 1f);
         button = buttonRect.gameObject.AddComponent<Button>();
         button.targetGraphic = buttonImage;
-        Label("ReturnToLobbyButtonLabel", buttonRect, "RETURN TO LOBBY", HudStyle.SizeSmall + 2, HudStyle.Text,
-            TextAlignmentOptions.Midline, true, Center, Vector2.zero, new Vector2(300f, 54f));
-
+        Label("ReturnToLobbyButtonLabel", buttonRect, "RETURN TO LOBBY", HudStyle.SizeSmall, HudStyle.Text,
+            TextAlignmentOptions.Midline, true, Center, Vector2.zero, new Vector2(200f, 34f));
         // Hidden in the editor so it doesn't cover the HUD; MatchPhaseHud shows it in PostMatch.
         panel.gameObject.SetActive(false);
         return panel.gameObject;

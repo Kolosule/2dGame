@@ -18,7 +18,7 @@ namespace Game.Hud.Core
             switch (status)
             {
                 case FlagStatus.Carried: return "STOLEN!";
-                case FlagStatus.Dropped: return "DROPPED - TOUCH TO RETURN";
+                case FlagStatus.Dropped: return "DROPPED";
                 default: return "SAFE";
             }
         }
@@ -27,9 +27,9 @@ namespace Game.Hud.Core
         {
             switch (status)
             {
-                case FlagStatus.Carried: return carriedByLocalPlayer ? "YOU HAVE IT!" : "TEAMMATE HAS IT";
-                case FlagStatus.Dropped: return "DROPPED - GRAB IT";
-                default: return "AT ENEMY BASE";
+                case FlagStatus.Carried: return carriedByLocalPlayer ? "YOU HAVE IT!" : "TAKEN";
+                case FlagStatus.Dropped: return "DROPPED";
+                default: return "AT BASE";
             }
         }
 
@@ -61,8 +61,8 @@ namespace Game.Hud.Core
         {
             if (!localCarriesEnemyFlag) return "";
             return ownFlag == FlagStatus.AtBase
-                ? "TAKE THE FLAG TO YOUR BASE TO WIN"
-                : "YOUR FLAG MUST BE HOME BEFORE YOU CAN CAPTURE";
+                ? "BRING IT HOME TO WIN"
+                : "YOUR FLAG MUST BE HOME TO SCORE";
         }
     }
 }

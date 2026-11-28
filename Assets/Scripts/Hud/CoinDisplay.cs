@@ -2,7 +2,7 @@ using UnityEngine;
 using TMPro;
 
 /// <summary>
-/// Carried-coin readout ("COINS 3" / "WORTH 12"). Event-driven — repaints only on
+/// Carried-coin readout ("COINS 3" / "(12)" total value). Event-driven — repaints only on
 /// NetworkedPlayerInventory.CoinsChanged.
 /// </summary>
 public class CoinDisplay : MonoBehaviour, IHudBindable
@@ -32,8 +32,8 @@ public class CoinDisplay : MonoBehaviour, IHudBindable
     private void Repaint()
     {
         if (inventory == null) return;
-        if (coinCountText != null) coinCountText.text = $"COINS  {inventory.CoinCount}";
-        if (coinValueText != null) coinValueText.text = $"WORTH {inventory.TotalCoinValue}";
+        if (coinCountText != null) coinCountText.text = $"COINS {inventory.CoinCount}";
+        if (coinValueText != null) coinValueText.text = $"({inventory.TotalCoinValue})";
     }
 
     private void OnDisable() => Unbind();
