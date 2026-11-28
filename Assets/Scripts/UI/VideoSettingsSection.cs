@@ -164,6 +164,31 @@ public class VideoSettingsSection : MonoBehaviour
         RefreshFromStore();
     }
 
+    /// <summary>
+    /// One Esc press from SettingsPanel: close an open dropdown list first, otherwise revert a
+    /// pending display change. Returns false when there was nothing to back out of, so the caller
+    /// can close the window instead.
+    /// </summary>
+    public bool HandleBack()
+    {
+        if (HideExpandedList(resolutionDropdown) || HideExpandedList(displayModeDropdown)
+            || HideExpandedList(fpsCapDropdown))
+            return true;
+
+        if (!awaitingConfirm) return false;
+        CancelPendingConfirm();
+        return true;
+    }
+
+    // Hide() is a no-op while the list is already fading out, so a second Esc in that window is
+    // still consumed here rather than closing the whole settings window.
+    private static bool HideExpandedList(TMP_Dropdown dropdown)
+    {
+        if (dropdown == null || !dropdown.IsExpanded) return false;
+        dropdown.Hide();
+        return true;
+    }
+
     private void KeepPendingDisplay()
     {
         if (!awaitingConfirm) return;
@@ -255,7 +280,13 @@ public class VideoSettingsSection : MonoBehaviour
     /// </summary>
     private void ApplyVSyncInteractability()
     {
-        if (fpsCapDropdown != null) fpsCapDropdown.interactable = SettingsStore.VSync == 0;
+        if (fpsCapDropdown == null) return;
+
+        bool interactable = SettingsStore.VSync == 0;
+        fpsCapDropdown.interactable = interactable;
+        // The colour-tint transition only greys the background; dim the caption too so the
+        // control visibly reads as unavailable.
+        if (fpsCapDropdown.captionText != null) fpsCapDropdown.captionText.alpha = interactable ? 1f : 0.4f;
     }
 
     private void BuildResolutionOptions()
