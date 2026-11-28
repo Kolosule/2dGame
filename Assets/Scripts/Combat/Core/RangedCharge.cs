@@ -38,7 +38,7 @@ namespace Game.Combat.Core
             if (!held || transitions > 1)
             {
                 if (IsCharging)
-                    chargeTicks = Math.Max(0, unchecked(currentTick - StartTick));
+                    chargeTicks = ElapsedTicks(currentTick, StartTick);
                 // A held sample needs press/release/press; release/repress can follow cancellation.
                 else if (transitions >= (held ? 3u : 2u))
                     chargeTicks = 0;
@@ -74,11 +74,22 @@ namespace Game.Combat.Core
         {
             if (!IsConfigurationValid(minimumSpeed, maximumSpeed, chargeTime))
                 throw new ArgumentException("Ranged charge requires finite, ordered speeds and a positive charge time.");
+            float fraction = ResolveFraction(chargeTicks, tickDuration, chargeTime);
+            return minimumSpeed + (maximumSpeed - minimumSpeed) * fraction;
+        }
+
+        public static int ElapsedTicks(int currentTick, int startTick) =>
+            Math.Max(0, unchecked(currentTick - startTick));
+
+        public static float ResolveFraction(int chargeTicks, float tickDuration, float chargeTime)
+        {
             if (!IsFinite(tickDuration) || tickDuration <= 0f)
                 throw new ArgumentOutOfRangeException(nameof(tickDuration));
+            if (!IsFinite(chargeTime) || chargeTime <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(chargeTime));
 
             double fraction = Math.Min(1d, Math.Max(0, chargeTicks) * (double)tickDuration / chargeTime);
-            return minimumSpeed + (maximumSpeed - minimumSpeed) * (float)fraction;
+            return (float)fraction;
         }
 
         private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);

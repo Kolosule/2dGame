@@ -35,6 +35,17 @@ public class RangedChargeConfigurationTests
             attribute => ((FormerlySerializedAsAttribute)attribute).oldName == "projectileCooldown"));
     }
 
+    [Test]
+    public void Player_Prefab_Has_A_Charge_Bar_On_The_Combat_Root()
+    {
+        Component combat = LoadCombat();
+        Component bar = combat.GetComponent("RangedChargeBar");
+        Assert.IsNotNull(bar);
+        var serialized = new SerializedObject(bar);
+        Assert.Greater(serialized.FindProperty("width").floatValue, 0f);
+        Assert.Greater(serialized.FindProperty("thickness").floatValue, 0f);
+    }
+
     private static Component LoadCombat()
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);

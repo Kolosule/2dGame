@@ -28,6 +28,38 @@ public class RangedChargeTests
         Assert.AreEqual(40f, RangedCharge.ResolveSpeed(tickRate * 2, 1f / tickRate, 5f, 40f, 2f));
     }
 
+    [TestCase(-1, 0f)]
+    [TestCase(0, 0f)]
+    [TestCase(32, 0.25f)]
+    [TestCase(64, 0.5f)]
+    [TestCase(128, 1f)]
+    [TestCase(256, 1f)]
+    public void Fraction_Matches_Projectile_Speed_And_Clamps(int ticks, float expected)
+    {
+        float fraction = RangedCharge.ResolveFraction(ticks, 1f / 64f, 2f);
+        Assert.AreEqual(expected, fraction);
+        Assert.AreEqual(5f + 35f * fraction,
+            RangedCharge.ResolveSpeed(ticks, 1f / 64f, 5f, 40f, 2f));
+    }
+
+    [Test]
+    public void Progress_Uses_The_Same_Elapsed_Ticks_Across_Tick_Wrap()
+    {
+        int elapsed = RangedCharge.ElapsedTicks(int.MinValue + 1, int.MaxValue - 1);
+        Assert.AreEqual(3, elapsed);
+        Assert.AreEqual(3f / 128f, RangedCharge.ResolveFraction(elapsed, 1f / 64f, 2f));
+        Assert.AreEqual(0, RangedCharge.ElapsedTicks(99, 100));
+    }
+
+    [TestCase(0f)]
+    [TestCase(-1f)]
+    [TestCase(float.NaN)]
+    public void Fraction_Rejects_Invalid_Charge_Time(float chargeTime)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => RangedCharge.ResolveFraction(1, 1f / 64f, chargeTime));
+    }
+
     [Test]
     public void Spawn_Baselines_Input_Instead_Of_Replaying_Old_Clicks()
     {

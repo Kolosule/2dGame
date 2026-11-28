@@ -282,6 +282,93 @@ public class DirectionalMeleeSimulationTests
         Assert.Greater(player.Body.linearVelocity.y, 0f);
     }
 
+    [Test]
+    public void RangedChargeBarFollowsLocalPredictedChargeAndHidesOnCancellation()
+    {
+        Type presentation = Type.GetType("DedicatedServerPresentation, Assembly-CSharp", true);
+        const BindingFlags staticMembers = BindingFlags.Static | BindingFlags.NonPublic;
+        FieldInfo active = presentation.GetField("active", staticMembers);
+        FieldInfo roleResolved = presentation.GetField("roleResolved", staticMembers);
+        FieldInfo processIsHeadless = presentation.GetField("processIsHeadless", staticMembers);
+        object oldActive = active.GetValue(null);
+        object oldRoleResolved = roleResolved.GetValue(null);
+        object oldProcessIsHeadless = processIsHeadless.GetValue(null);
+        try
+        {
+            active.SetValue(null, false);
+            roleResolved.SetValue(null, true);
+            processIsHeadless.SetValue(null, false);
+
+            Player local = SpawnPlayer(new Vector2(0f, 4f), "Team1", inputAuthority: true);
+            Player remote = SpawnPlayer(new Vector2(3f, 4f), "Team2");
+            Component localBar = Component(local.Object, "RangedChargeBar");
+            Component remoteBar = Component(remote.Object, "RangedChargeBar");
+            Invoke(localBar, "LateUpdate");
+            Assert.IsNull(local.Object.transform.Find("RangedChargeBar"));
+
+            object input = Input(0);
+            Invoke(local.Combat, "SimulateRangedCharge", input);
+            NetworkButtons held = default;
+            held.Set(3, true);
+            inputType.GetField("Buttons").SetValue(input, held);
+            inputType.GetField("ShootSequence").SetValue(input, 1u);
+            Invoke(local.Combat, "SimulateRangedCharge", input);
+            Set(local.Combat, "ChargeStartTick", (int)runner.Tick - 64);
+            Invoke(localBar, "LateUpdate");
+
+            Transform bar = local.Object.transform.Find("RangedChargeBar");
+            Assert.IsNotNull(bar);
+            Assert.IsTrue(bar.gameObject.activeSelf);
+            LineRenderer fill = bar.Find("Fill").GetComponent<LineRenderer>();
+            float expectedFraction = RangedCharge.ResolveFraction(64, runner.DeltaTime, 2f);
+            Assert.AreEqual(-0.6f + 1.2f * expectedFraction, fill.GetPosition(1).x, 0.0001f);
+
+            Set(local.Combat, "ChargeStartTick", (int)runner.Tick - 10000);
+            Invoke(localBar, "LateUpdate");
+            Assert.AreEqual(0.6f, fill.GetPosition(1).x, 0.0001f);
+
+            local.Object.transform.localScale = new Vector3(-1f, 1f, 1f);
+            Invoke(localBar, "LateUpdate");
+            Assert.Greater(bar.lossyScale.x, 0f);
+            Set(remote.Combat, "IsChargingShot", (NetworkBool)true);
+            Invoke(remoteBar, "LateUpdate");
+            Assert.IsNull(remote.Object.transform.Find("RangedChargeBar"));
+
+            Set(local.Stats, "IsDead", true);
+            Invoke(localBar, "LateUpdate");
+            Assert.IsFalse(bar.gameObject.activeSelf);
+            Set(local.Stats, "IsDead", false);
+            Invoke(localBar, "LateUpdate");
+            Assert.IsTrue(bar.gameObject.activeSelf);
+
+            active.SetValue(null, true);
+            Invoke(localBar, "LateUpdate");
+            Assert.IsFalse(bar.gameObject.activeSelf);
+            active.SetValue(null, false);
+
+            inputType.GetField("Buttons").SetValue(input, default(NetworkButtons));
+            inputType.GetField("ShootSequence").SetValue(input, 2u);
+            Invoke(local.Combat, "SimulateRangedCharge", input);
+            Invoke(localBar, "LateUpdate");
+            Assert.IsFalse(bar.gameObject.activeSelf);
+            inputType.GetField("Buttons").SetValue(input, held);
+            inputType.GetField("ShootSequence").SetValue(input, 3u);
+            Invoke(local.Combat, "SimulateRangedCharge", input);
+            Invoke(localBar, "LateUpdate");
+            Assert.IsTrue(bar.gameObject.activeSelf);
+
+            Invoke(local.Combat, "CancelRangedCharge", true, input);
+            Invoke(localBar, "LateUpdate");
+            Assert.IsFalse(bar.gameObject.activeSelf);
+        }
+        finally
+        {
+            active.SetValue(null, oldActive);
+            roleResolved.SetValue(null, oldRoleResolved);
+            processIsHeadless.SetValue(null, oldProcessIsHeadless);
+        }
+    }
+
     private Player SpawnPlayer(Vector2 position, string team, bool inputAuthority = false, bool immune = false)
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scripts/Player/PlayerPrefab.prefab");
