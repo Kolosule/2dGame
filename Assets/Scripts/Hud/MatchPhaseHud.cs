@@ -15,6 +15,9 @@ public class MatchPhaseHud : MonoBehaviour
     [SerializeField] private GameObject countdownRoot;
     [SerializeField] private TMP_Text countdownText;
 
+    [Tooltip("Optional caption above the countdown number: \"GET READY\" / \"MATCH STARTS IN\".")]
+    [SerializeField] private TMP_Text countdownLabel;
+
     [Header("Live match timer (top)")]
     [SerializeField] private GameObject matchTimerRoot;
     [SerializeField] private TMP_Text matchTimerText;
@@ -25,6 +28,8 @@ public class MatchPhaseHud : MonoBehaviour
     [SerializeField] private GameObject suddenDeathRoot;
 
     [Header("Results panel")]
+    [Tooltip("Optional. The in-match HUD root; faded out on the results screen so only results show.")]
+    [SerializeField] private CanvasGroup liveHudGroup;
     [SerializeField] private GameObject resultsPanel;
     [SerializeField] private TMP_Text winnerText;
     [SerializeField] private TMP_Text finalScoreText;
@@ -141,7 +146,9 @@ public class MatchPhaseHud : MonoBehaviour
         if (countdownRoot != null)
             countdownRoot.SetActive(phase == MatchPhase.Warmup || phase == MatchPhase.Countdown);
         if (countdownText != null && phase == MatchPhase.Warmup)
-            countdownText.text = "Get ready…";
+            countdownText.text = countdownLabel != null ? "" : "Get ready…";
+        if (countdownLabel != null)
+            countdownLabel.text = phase == MatchPhase.Warmup ? "GET READY" : "MATCH STARTS IN";
 
         if (matchTimerRoot != null)
             matchTimerRoot.SetActive(
@@ -152,6 +159,7 @@ public class MatchPhaseHud : MonoBehaviour
 
         bool results = phase == MatchPhase.PostMatch || phase == MatchPhase.Intermission;
         if (resultsPanel != null) resultsPanel.SetActive(results);
+        if (liveHudGroup != null) liveHudGroup.alpha = results ? 0f : 1f;
         if (results)
         {
             // The scoreboard auto-shows for this same PostMatch phase (see the SetForcedVisible
@@ -164,7 +172,7 @@ public class MatchPhaseHud : MonoBehaviour
             {
                 int t1 = TeamScoreManager.Instance != null ? TeamScoreManager.Instance.Team1Score : 0;
                 int t2 = TeamScoreManager.Instance != null ? TeamScoreManager.Instance.Team2Score : 0;
-                finalScoreText.text = $"Team 1  {t1}   —   {t2}  Team 2";
+                finalScoreText.text = $"BLUE  {t1}   —   {t2}  RED";
             }
             if (returnToLobbyButton != null)
                 returnToLobbyButton.gameObject.SetActive(bound.LocalPlayerIsHost());

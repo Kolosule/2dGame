@@ -10,7 +10,7 @@ using UnityEngine.UI;
 /// two team columns. Builds one hidden row template with all ScoreboardRowView fields wired
 /// (including the team stripe, the rank cell and the self outline) and wires ScoreboardPanel's
 /// serialized references via SerializedObject. Safe to re-run (rebuilds only its own
-/// "ScoreboardContent" child). Mirrors the MatchHudBuilder / EconomyHudBuilder editor-tool pattern.
+/// "ScoreboardContent" child). Also run by SimpleHudBuilder; colours come from HudStyle.
 /// </summary>
 public static class ScoreboardHudBuilder
 {
@@ -41,11 +41,17 @@ public static class ScoreboardHudBuilder
     /// started at screen centre and ran off the right. It also left the self outline (which stretches
     /// to the row rect) as a small box instead of a full-row highlight. Call this on every group
     /// this builder creates.
+    ///
+    /// Also turns OFF childForceExpandHeight, which defaults to TRUE: a force-expanding group
+    /// reports itself as flexible-height, so the summary line, header and each row all became
+    /// flexible and the board's spare height was spread between them -- with few players the rows
+    /// drifted far apart and stretched tall.
     /// </summary>
     private static void ControlChildSize(HorizontalOrVerticalLayoutGroup layout)
     {
         layout.childControlWidth = true;
         layout.childControlHeight = true;
+        layout.childForceExpandHeight = false;
     }
 
     [MenuItem("Tools/Match/Build Scoreboard Panel")]
@@ -89,7 +95,7 @@ public static class ScoreboardHudBuilder
         prt.offsetMax = Vector2.zero;
         var backdrop = panel.GetComponent<Image>();
         if (backdrop == null) backdrop = Undo.AddComponent<Image>(panel);
-        backdrop.color = new Color(0f, 0f, 0f, 0.75f);
+        backdrop.color = HudStyle.Backdrop;
         // Purely informational -- never intercept pointer events (the PostMatch results panel's
         // Return-to-Lobby button lives on the same canvas and must stay clickable).
         backdrop.raycastTarget = false;
@@ -165,11 +171,11 @@ public static class ScoreboardHudBuilder
         team1ScoreText.fontStyle = FontStyles.Bold;
         team1ScoreText.alignment = TextAlignmentOptions.MidlineRight;
 
-        var separator = MakeText("SeparatorText", go.transform, 26, new Color(0.62f, 0.64f, 0.7f), "-", 24f,
+        var separator = MakeText("SeparatorText", go.transform, 26, HudStyle.TextDim, "-", 24f,
             SummaryHeight);
         separator.alignment = TextAlignmentOptions.Midline;
 
-        team2ScoreText = MakeText("Team2ScoreText", go.transform, 26, Color.white, "RED  0", 160f, SummaryHeight);
+        team2ScoreText = MakeText("Team2ScoreText", go.transform, 26, Color.white, "0  RED", 160f, SummaryHeight);
         team2ScoreText.fontStyle = FontStyles.Bold;
         team2ScoreText.alignment = TextAlignmentOptions.MidlineLeft;
     }
@@ -189,7 +195,7 @@ public static class ScoreboardHudBuilder
         // Blank cell standing in for the row's team stripe, so "Rank" starts where the rank cell does.
         MakeSpacer("StripeHeaderSpacer", go.transform, StripeWidth);
 
-        Color labelColor = new Color(0.62f, 0.64f, 0.7f);
+        Color labelColor = HudStyle.TextDim;
         var columns = new (string Label, float Width)[]
         {
             ("Rank", RankWidth),
@@ -253,9 +259,9 @@ public static class ScoreboardHudBuilder
         var selfOutline = MakeSelfOutline("SelfOutline", go.transform);
 
         var teamStripe = MakeStripe("TeamStripe", go.transform);
-        var rankText = MakeText("RankText", go.transform, 18, new Color(0.62f, 0.64f, 0.7f), "1.", RankWidth);
+        var rankText = MakeText("RankText", go.transform, 18, HudStyle.TextDim, "1.", RankWidth);
         var nameText = MakeText("NameText", go.transform, 20, Color.white, "PlayerName", NameWidth);
-        var scoreText = MakeText("ScoreText", go.transform, 20, new Color(1f, 0.86f, 0.40f), "0", ScoreWidth);
+        var scoreText = MakeText("ScoreText", go.transform, 20, HudStyle.Accent, "0", ScoreWidth);
         var kdText = MakeText("KdText", go.transform, 18, Color.white, "0/0", KdWidth);
         var capturesText = MakeText("CapturesText", go.transform, 18, Color.white, "0", CapturesWidth);
         var coinsText = MakeText("CoinsText", go.transform, 18, Color.white, "0", CoinsWidth);
@@ -294,9 +300,8 @@ public static class ScoreboardHudBuilder
         var le = go.GetComponent<LayoutElement>();
         le.preferredWidth = StripeWidth;
         le.preferredHeight = CellHeight;
-        // Fills the row's height whatever the row ends up being, so the stripe reads as an edge
-        // rather than a floating chip.
-        le.flexibleHeight = 1f;
+        // Deliberately NOT flexibleHeight: a flexible stripe makes the whole row flexible, so with
+        // few players the board's spare height was handed to the rows and stretched them tall.
 
         var img = go.GetComponent<Image>();
         img.color = new Color(0.62f, 0.64f, 0.70f, 1f);

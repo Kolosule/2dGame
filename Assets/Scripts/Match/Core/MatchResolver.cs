@@ -13,9 +13,9 @@
         {
             switch (winner)
             {
-                case 1: return "Team 1 Wins!";
-                case 2: return "Team 2 Wins!";
-                default: return "It's a Draw!";
+                case 1: return "BLUE WINS!";
+                case 2: return "RED WINS!";
+                default: return "DRAW";
             }
         }
     }

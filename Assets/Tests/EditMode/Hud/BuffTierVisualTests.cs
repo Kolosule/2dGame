@@ -56,4 +56,13 @@ public class BuffTierVisualTests
         Assert.IsTrue(BuffTierVisual.PipFilled(2, 3), "top pip at max tier");
         Assert.IsFalse(BuffTierVisual.PipFilled(-1, 3), "negative index is never filled");
     }
+
+    [TestCase(0, 3, "LOCKED")]
+    [TestCase(1, 3, "LV 1")]
+    [TestCase(3, 3, "MAX")]
+    [TestCase(2, 0, "LV 2")] // unknown max never claims MAX
+    public void TierLabel_ReadsAsPlainText(int tier, int max, string expected)
+    {
+        Assert.AreEqual(expected, BuffTierVisual.TierLabel(tier, max));
+    }
 }

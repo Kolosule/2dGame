@@ -23,8 +23,7 @@ Run against the merged four-scope tree, Unity 6000.3.0f1, batchmode:
 
 - **297 / 297 EditMode tests pass**, 0 failed, 0 skipped.
 - **0 compile errors, 0 compile warnings** across Assembly-CSharp, all `Game.*.Core`
-  assemblies, and the Editor assembly (so `EconomyHudBuilder` and `LoadoutPickerBuilder`
-  both compile).
+  assemblies, and the Editor assembly (so the editor builders compile).
 - Dead code removal is complete: no remaining references to `MatchManager.IsLive`,
   `GetDamageReceivedModifier`, `coinsToDropMin/Max`, or `scoreLimit`.
 - Assets already committed and correct: `BuffLoadoutConfig.asset` (4 buffs, 12 ascending
@@ -76,40 +75,21 @@ Steps:
    sane `basePosition` — `TeamManager.GetOwnBaseDistance01` returns a flat `0f` (no malus,
    multiplier stays ×1.0) when either is missing.
 
-### 1.2 Build the Scope 4 HUD surfaces
+### 1.2 Build the HUD surfaces
 
-Open `Assets/Scenes/Gameplay.unity`, then **`Tools ▸ Economy ▸ Build Economy HUD`**, then
-**Ctrl+S**. It is re-runnable and undo-friendly; it rebuilds only the containers it owns,
-by name.
+> Superseded: `Tools ▸ Economy ▸ Build Economy HUD` has been removed. The whole in-match HUD
+> (unlock toast, Vanguard line, Sudden Death banner, all four ability cards including Flag
+> Runner) is now built by **`Tools ▸ HUD ▸ Rebuild Simple HUD`** — see
+> `docs/hud-unity-setup-guide.md`.
 
-It creates and wires: the shared `UnlockToast` feed; tier pips + next-unlock fill +
-toast-feed reference + human-readable display name on every existing `BuffIconDisplay`;
-the Team Power strip's Vanguard pips / progress bar / milestone text / zone icon + text;
-and the Sudden Death banner on `MatchPhaseHud`.
+Open `Assets/Scenes/Gameplay.unity`, run **`Tools ▸ HUD ▸ Rebuild Simple HUD`**, then
+**Ctrl+S**.
 
-Read the console line it prints — it names anything it skipped:
+### 1.3 Flag Runner ability card
 
-```
-[Economy] HUD built: toast feed ✔, N buff icon(s) extended (…), Team Power strip ✔, Sudden Death banner ✔.
-```
-
-If it says `SKIPPED — no TeamScoreDisplay in scene` or `SKIPPED — no MatchPhaseHud in
-scene`, stop and fix that first; the builder wires existing components, it does not create
-those two.
-
-### 1.3 Add the fourth buff icon (Flag Runner) — the builder will **not** do this for you
-
-`Gameplay.unity` contains exactly **3** `BuffIconDisplay` components. Flag Runner has no
-icon, so its tier, pips, progress and unlock toast are invisible.
-
-1. Duplicate one of the three existing buff-icon GameObjects in the HUD hierarchy.
-2. On its `BuffIconDisplay`, set **Buff Id = FlagRunner**. Leave `cooldownRadial` empty —
-   Flag Runner is passive.
-3. Select the `PlayerHud` object and add the new display to its **Displays** array.
-   `PlayerHud` binds only what is listed there; an unlisted display never receives
-   `Bind()` and stays permanently blank.
-4. Re-run `Tools ▸ Economy ▸ Build Economy HUD` so the new icon gets its pips, fill,
-   toast-feed reference and the `"Flag Runner"` display name. Save.
+No manual step any more: the builder creates one ability card per entry in
+`BuffUpgradePath.Order` (Extra Jump, Quicker Dash, Stealth, Flag Runner) and adds each to
+`PlayerHud`'s **Displays** array.
 
 ### 1.4 Match settings for a short test loop
 
