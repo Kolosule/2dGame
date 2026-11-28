@@ -347,6 +347,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   stats: {fileID: 11400000, guid: 210721b53ee27ce4d99595054d7e3477, type: 2}
   healthBar: {fileID: 0}
+  bodyRenderer: {fileID: 5315627363694764139}
   spawnImmunityDuration: 1.5
   respawnDelay: 2
   hitCooldown: 0.1
@@ -459,7 +460,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerTeamData
   _Team: 0
-  spriteRenderer: {fileID: 0}
+  spriteRenderer: {fileID: 5315627363694764139}
   colorizePlayer: 1
 --- !u!114 &1952719817621573329
 MonoBehaviour:
@@ -798,7 +799,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: 6fe7406e5fec43c38bafcc85ab21b8db, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

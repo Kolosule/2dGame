@@ -24,6 +24,8 @@ public class PlayerTeamData : NetworkBehaviour
     [SerializeField] private SpriteRenderer spriteRenderer;
     [SerializeField] private bool colorizePlayer = true;
 
+    private static readonly int TeamColorId = Shader.PropertyToID("_TeamColor");
+    private MaterialPropertyBlock bodyProperties;
     private TeamChangeTracker teamChangeTracker;
 
     public override void Spawned()
@@ -83,13 +85,29 @@ public class PlayerTeamData : NetworkBehaviour
 
     private void ApplyTeamColor()
     {
-        if (Team == Team.None || !colorizePlayer || spriteRenderer == null || TeamManager.Instance == null) return;
-
-        TeamData data = TeamManager.Instance.GetTeamData(Team);
-        if (data != null)
+        if (spriteRenderer == null)
         {
-            spriteRenderer.color = data.teamColor;
+            if (colorizePlayer) Debug.LogError("PlayerTeamData needs the body SpriteRenderer to show team colors.", this);
+            return;
         }
+
+        // Zero weight shows the original art, including on a reused player with no team yet.
+        Color accent = Color.clear;
+        if (colorizePlayer && Team != Team.None)
+        {
+            TeamData data = TeamManager.Instance != null ? TeamManager.Instance.GetTeamData(Team) : null;
+            if (data != null)
+            {
+                accent = data.teamColor;
+                accent.a = 1f;
+            }
+            else Debug.LogError($"PlayerTeamData could not find TeamData for {Team}.", this);
+        }
+
+        bodyProperties ??= new MaterialPropertyBlock();
+        spriteRenderer.GetPropertyBlock(bodyProperties);
+        bodyProperties.SetColor(TeamColorId, accent);
+        spriteRenderer.SetPropertyBlock(bodyProperties);
     }
 
     public bool IsSameTeam(PlayerTeamData other)

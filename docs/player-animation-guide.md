@@ -35,6 +35,15 @@ Both are wired in the prefab on the `PlayerAnimator` component (`anim` = body,
 parent: it compensates for body turns so the weapon keeps the facing committed at
 the start of the swing. Leaving `weaponAnim` empty disables the weapon track.
 
+**Team colors:** The body uses the shared `PlayerTeamAccent` material. `PlayerTeamData`
+supplies the replicated team's `TeamData.teamColor` at spawn and when the team changes.
+For new clothing art, attach a linear (sRGB off), same-size secondary texture named
+`_TeamMask` in the Sprite Editor. White marks recolorable fabric; black preserves the
+original face, outline and details. Reuse a mask when frames have identical clothing.
+The outline-only death frames need no mask. The weapon stays on its original material.
+Leave body tint neutral: stealth/death control renderer alpha, and hit feedback uses
+the independent `_HitFlash` shader property.
+
 ---
 
 ## 2. The `State` enum ↔ clip map
