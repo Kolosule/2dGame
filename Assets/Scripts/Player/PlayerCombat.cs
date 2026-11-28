@@ -215,6 +215,21 @@ public class PlayerCombat : NetworkBehaviour
         ShotCharge = charge;
     }
 
+    public bool TryGetRangedChargeProgress(out float progress)
+    {
+        progress = 0f;
+        if (DedicatedServerPresentation.IsHeadless || Object == null || !Object.IsValid ||
+            !HasInputAuthority || Runner == null || !enabled || !rangedConfigurationValid ||
+            (statsHandler != null && statsHandler.IsDead) ||
+            (MatchManager.Instance != null && !MatchManager.Instance.InputEnabled) ||
+            !IsChargingShot)
+            return false;
+
+        int ticks = RangedCharge.ElapsedTicks(Runner.Tick, ChargeStartTick);
+        progress = RangedCharge.ResolveFraction(ticks, Runner.DeltaTime, projectileChargeTime);
+        return true;
+    }
+
     private void SimulateRangedCharge(NetInput input)
     {
         if (!rangedConfigurationValid)

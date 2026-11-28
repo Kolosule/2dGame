@@ -157,6 +157,7 @@ GameObject:
   - component: {fileID: 2335626883854413168}
   - component: {fileID: 383185546315517460}
   - component: {fileID: 6307688418529285276}
+  - component: {fileID: 6200000000000000001}
   m_Layer: 8
   m_Name: PlayerPrefab
   m_TagString: Player
@@ -639,6 +640,23 @@ MonoBehaviour:
   GizmosColor: {r: 0.2, g: 0.8, b: 1, a: 1}
   Hitboxes:
   - {fileID: 6307688418529285276}
+--- !u!114 &6200000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3540110564427285031}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c3e3ad8b5824ca3b962753ab42eb777, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::RangedChargeBar
+  height: 1.65
+  width: 1.2
+  thickness: 0.1
+  backgroundColor: {r: 0, g: 0, b: 0, a: 0.8}
+  fillColor: {r: 1, g: 0.85, b: 0.2, a: 1}
 --- !u!114 &6307688418529285276
 MonoBehaviour:
   m_ObjectHideFlags: 0
