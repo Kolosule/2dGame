@@ -369,6 +369,86 @@ public class DirectionalMeleeSimulationTests
         }
     }
 
+    [Test]
+    public void CoinAuraUsesContinuousValueForLocalAndRemotePlayersAndRespectsStealth()
+    {
+        Type presentation = Type.GetType("DedicatedServerPresentation, Assembly-CSharp", true);
+        const BindingFlags staticMembers = BindingFlags.Static | BindingFlags.NonPublic;
+        FieldInfo active = presentation.GetField("active", staticMembers);
+        FieldInfo roleResolved = presentation.GetField("roleResolved", staticMembers);
+        FieldInfo processIsHeadless = presentation.GetField("processIsHeadless", staticMembers);
+        object oldActive = active.GetValue(null);
+        object oldRoleResolved = roleResolved.GetValue(null);
+        object oldProcessIsHeadless = processIsHeadless.GetValue(null);
+        try
+        {
+            active.SetValue(null, false);
+            roleResolved.SetValue(null, true);
+            processIsHeadless.SetValue(null, false);
+            VerifyCoinAuraOnPlayers(active);
+        }
+        finally
+        {
+            active.SetValue(null, oldActive);
+            roleResolved.SetValue(null, oldRoleResolved);
+            processIsHeadless.SetValue(null, oldProcessIsHeadless);
+        }
+    }
+
+    private void VerifyCoinAuraOnPlayers(FieldInfo headlessActive)
+    {
+        Player local = SpawnPlayer(new Vector2(0f, 2f), "Team1", inputAuthority: true);
+        Player remote = SpawnPlayer(new Vector2(4f, 2f), "Team2");
+        foreach (Player player in new[] { local, remote })
+        {
+            Component inventory = Component(player.Object, "NetworkedPlayerInventory");
+            Component buffs = Component(player.Object, "PlayerBuffs");
+            Component aura = Component(player.Object, "CoinCarrierAura");
+            var settings = new SerializedObject(aura);
+            var halo = (SpriteRenderer)settings.FindProperty("auraRenderer").objectReferenceValue;
+            float minAlpha = settings.FindProperty("minAlpha").floatValue;
+            float maxAlpha = settings.FindProperty("maxAlpha").floatValue;
+            float pulseDepth = settings.FindProperty("pulseFraction").floatValue;
+            Set(buffs, "IsStealthed", (NetworkBool)false);
+
+            foreach (int value in new[] { 0, 1, 10, 25, 50, 75 })
+            {
+                Set(inventory, "TotalCoinValue", value);
+                Invoke(aura, "Update");
+                Assert.AreEqual(value > 0, halo.enabled, "Value " + value);
+                if (value == 0) continue;
+                float normalized = Mathf.Min(value / 50f, 1f);
+                float intensity = 0.5f * (normalized + normalized * normalized);
+                float scale = Mathf.Lerp(1.2f, 1.9f, intensity);
+                Assert.AreEqual(1.7f * scale, halo.transform.localScale.x, 0.0001f);
+                Assert.AreEqual(1.7f * scale, halo.transform.localScale.y, 0.0001f);
+                float alpha = Mathf.Lerp(minAlpha, maxAlpha, intensity);
+                Assert.That(halo.color.a, Is.InRange(alpha * (1f - pulseDepth), alpha));
+            }
+
+            Set(buffs, "IsStealthed", (NetworkBool)true);
+            Invoke(aura, "Update");
+            Assert.IsFalse(halo.enabled);
+            Set(buffs, "IsStealthed", (NetworkBool)false);
+            Invoke(aura, "Update");
+            Assert.IsTrue(halo.enabled);
+
+            ((UnityEngine.Behaviour)aura).enabled = false;
+            Assert.IsFalse(halo.enabled);
+            Set(inventory, "TotalCoinValue", 25);
+            ((UnityEngine.Behaviour)aura).enabled = true;
+            Invoke(aura, "Update");
+            Assert.IsTrue(halo.enabled, "Existing carried value must not require a change callback.");
+            headlessActive.SetValue(null, true);
+            Invoke(aura, "Update");
+            Assert.IsFalse(halo.enabled, "Headless presentation must suppress the halo.");
+            headlessActive.SetValue(null, false);
+            Set(inventory, "TotalCoinValue", 0);
+            Invoke(aura, "Update");
+            Assert.IsFalse(halo.enabled, "Cleared inventory must hide the halo.");
+        }
+    }
+
     private Player SpawnPlayer(Vector2 position, string team, bool inputAuthority = false, bool immune = false)
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scripts/Player/PlayerPrefab.prefab");

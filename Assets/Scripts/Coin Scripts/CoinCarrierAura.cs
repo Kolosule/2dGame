@@ -2,12 +2,8 @@ using UnityEngine;
 using Game.Hud.Core;
 
 /// <summary>
-/// World-space carrier aura: a soft glow behind the body sprite whose intensity tiers up
-/// with the networked TotalCoinValue (spec Part 3). PURELY VISUAL — same role split as
-/// FlagCarrierMarker. Hidden while stealthed, on every viewer (a stealthed coin-runner goes
-/// dark). Death needs no special case: coins drop on death -> value 0 -> tier 0 -> aura off.
-/// The aura renderer is a separate child sprite sorted BEHIND the body, so it cannot fight
-/// the hit-flash, death-dim, or stealth transparency (which all touch the body sprite).
+/// Presentation-only gold halo driven by replicated carried value, hidden during stealth.
+/// Its separate renderer leaves the body's team tint, hit flash and death fade untouched.
 /// </summary>
 public class CoinCarrierAura : MonoBehaviour
 {
@@ -15,22 +11,23 @@ public class CoinCarrierAura : MonoBehaviour
     [Tooltip("Child glow SpriteRenderer, sorted behind the body sprite. See docs/coin-carrier-aura-wiring.md")]
     [SerializeField] private SpriteRenderer auraRenderer;
 
-    [Header("Tiers (TotalCoinValue thresholds, ascending)")]
-    [SerializeField] private int[] tierThresholds = { 5, 15, 30 };
-    [Tooltip("Aura alpha per tier (index 0 = tier 1)")]
-    [SerializeField] private float[] tierAlphas = { 0.25f, 0.45f, 0.7f };
-    [Tooltip("Aura local scale per tier (index 0 = tier 1)")]
-    [SerializeField] private float[] tierScales = { 1.2f, 1.5f, 1.9f };
+    [Header("Continuous growth")]
+    [SerializeField, Min(1)] private int maxCoinValue = 50;
+    [SerializeField, Range(0f, 1f)] private float minAlpha = 0.25f;
+    [SerializeField, Range(0f, 1f)] private float maxAlpha = 0.7f;
+    [Tooltip("Scale multipliers applied to the aura child's authored size")]
+    [SerializeField, Min(0f)] private float minScale = 1.2f;
+    [SerializeField, Min(0f)] private float maxScale = 1.9f;
 
     [Header("Pulse")]
-    [SerializeField] private float pulseHz = 0.8f;
-    [Tooltip("Pulse speed at the top tier")]
-    [SerializeField] private float topTierPulseHz = 2f;
+    [SerializeField, Min(0f)] private float minPulseHz = 0.8f;
+    [SerializeField, Min(0f)] private float maxPulseHz = 2f;
     [SerializeField, Range(0f, 1f)] private float pulseFraction = 0.2f;
 
     private NetworkedPlayerInventory inventory;
     private PlayerBuffs buffs;
-    private int tier;
+    private Vector3 baseScale;
+    private float pulsePhase;
 
     private void Awake()
     {
@@ -42,44 +39,46 @@ public class CoinCarrierAura : MonoBehaviour
 
         inventory = GetComponent<NetworkedPlayerInventory>();
         buffs = GetComponent<PlayerBuffs>();
-    }
-
-    private void OnEnable()
-    {
-        if (DedicatedServerPresentation.IsHeadless) return;
-        if (inventory != null) inventory.CoinsChanged += Refresh;
-        Refresh();
+        if (auraRenderer == null || inventory == null || buffs == null || maxCoinValue <= 0)
+        {
+            Debug.LogError("CoinCarrierAura requires an aura renderer, inventory, buffs and a positive value cap.", this);
+            enabled = false;
+            return;
+        }
+        baseScale = auraRenderer.transform.localScale;
+        auraRenderer.enabled = false;
     }
 
     private void OnDisable()
     {
-        if (inventory != null) inventory.CoinsChanged -= Refresh;
-    }
-
-    private void Refresh()
-    {
-        tier = inventory != null ? AuraTiers.Resolve(inventory.TotalCoinValue, tierThresholds) : 0;
-        if (auraRenderer != null && tier > 0)
-        {
-            int idx = Mathf.Clamp(tier - 1, 0, tierScales.Length - 1);
-            auraRenderer.transform.localScale = Vector3.one * tierScales[idx];
-        }
+        if (auraRenderer != null) auraRenderer.enabled = false;
     }
 
     private void Update()
     {
         if (auraRenderer == null) return;
 
-        bool stealthed = buffs != null && buffs.IsStealthed;
-        bool visible = tier > 0 && !stealthed;
-        if (auraRenderer.enabled != visible) auraRenderer.enabled = visible;
-        if (!visible) return;
+        // Fusion properties are unavailable before spawning and after despawning.
+        if (DedicatedServerPresentation.IsHeadless || inventory == null ||
+            inventory.Object == null || !inventory.Object.IsValid ||
+            buffs == null || buffs.Object == null || !buffs.Object.IsValid)
+        {
+            auraRenderer.enabled = false;
+            return;
+        }
 
-        int idx = Mathf.Clamp(tier - 1, 0, tierAlphas.Length - 1);
-        float hz = tier >= tierThresholds.Length ? topTierPulseHz : pulseHz;
-        float pulse = 1f - pulseFraction * (0.5f + 0.5f * Mathf.Sin(Time.time * hz * 2f * Mathf.PI));
+        int value = inventory.TotalCoinValue;
+        auraRenderer.enabled = value > 0 && !buffs.IsStealthed;
+        if (!auraRenderer.enabled) return;
+
+        float intensity = AuraIntensity.Resolve(value, maxCoinValue);
+        auraRenderer.transform.localScale = baseScale * Mathf.Lerp(minScale, maxScale, intensity);
+        float hz = Mathf.Lerp(minPulseHz, maxPulseHz, intensity);
+        // Accumulate phase so changing value/speed cannot jump the pulse.
+        pulsePhase = Mathf.Repeat(pulsePhase + Time.deltaTime * hz, 1f);
+        float pulse = 1f - pulseFraction * (0.5f + 0.5f * Mathf.Sin(pulsePhase * 2f * Mathf.PI));
         Color c = auraRenderer.color;
-        c.a = tierAlphas[idx] * pulse;
+        c.a = Mathf.Lerp(minAlpha, maxAlpha, intensity) * pulse;
         auraRenderer.color = c;
     }
 }
