@@ -167,14 +167,12 @@ public class TeamScoreDisplay : MonoBehaviour, IHudBindable
 
         if (vanguardMilestoneText != null)
         {
-            string milestone = $"TEAM VANGUARD {BuffTierVisual.TierLabel(tier, max)}";
+            string milestone = $"VANGUARD {BuffTierVisual.TierLabel(tier, max)}";
             // Suppressed until LateUpdate has sampled a real position, so the line never briefly
             // claims +0% before the first sample lands.
             vanguardMilestoneText.text = extraDamagePercent > 0
-                ? $"{milestone}  ·  YOU TAKE +{extraDamagePercent}% DAMAGE HERE"
-                : extraDamagePercent == 0
-                    ? $"{milestone}  ·  NORMAL DAMAGE HERE"
-                    : milestone;
+                ? $"{milestone}  ·  +{extraDamagePercent}% DMG TAKEN"
+                : milestone;
         }
 
         // Sudden Death maxes Vanguard for both teams at once; its banner announces that. Resolved
@@ -182,7 +180,7 @@ public class TeamScoreDisplay : MonoBehaviour, IHudBindable
         // BuffIconDisplay's check and doesn't depend on Update() having already run this frame.
         bool suddenDeath = MatchManager.Instance != null && MatchManager.Instance.AllBuffsMaxed;
         if (vanguardEdge.Observe(tier) && !suddenDeath && toastFeed != null)
-            toastFeed.Show($"TEAM VANGUARD {BuffTierVisual.TierLabel(tier, max)} UNLOCKED");
+            toastFeed.Show($"VANGUARD {BuffTierVisual.TierLabel(tier, max)} UNLOCKED");
     }
 
     private void OnDisable() => Unbind();

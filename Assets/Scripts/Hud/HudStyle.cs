@@ -29,13 +29,13 @@ public static class HudStyle
     public static readonly Color Danger = new Color(1f, 0.30f, 0.30f);
     public static readonly Color Locked = new Color(1f, 1f, 1f, 0.25f);
 
-    // Font sizes (1920x1080 reference)
-    public const int SizeHuge = 96;
-    public const int SizeTitle = 56;
-    public const int SizeLarge = 40;
-    public const int SizeBody = 26;
-    public const int SizeSmall = 20;
-    public const int SizeTiny = 16;
+    // Font sizes (1920x1080 reference). Kept small so the HUD stays out of the playfield.
+    public const int SizeHuge = 72;
+    public const int SizeTitle = 40;
+    public const int SizeLarge = 28;
+    public const int SizeBody = 18;
+    public const int SizeSmall = 15;
+    public const int SizeTiny = 12;
 
     public static Color ToneColor(HudTone tone)
     {
@@ -52,10 +52,10 @@ public static class HudStyle
     {
         switch (id)
         {
-            case BuffId.ExtraJump: return "EXTRA JUMP";
-            case BuffId.QuickerDash: return "QUICKER DASH";
+            case BuffId.ExtraJump: return "JUMP";
+            case BuffId.QuickerDash: return "DASH";
             case BuffId.Stealth: return "STEALTH";
-            case BuffId.FlagRunner: return "FLAG RUNNER";
+            case BuffId.FlagRunner: return "RUNNER";
             default: return id.ToString().ToUpperInvariant();
         }
     }
