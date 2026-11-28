@@ -4,9 +4,9 @@ using TMPro;
 using Game.Hud.Core;
 
 /// <summary>
-/// The merged Team Power strip: team scores, and Vanguard's tier, next milestone and the extra
-/// damage the local player is currently taking — one surface, because they are one subject (how
-/// strong is my team's position right now).
+/// The merged Team Power strip: team scores, and Vanguard's tier and the extra damage the local
+/// player is currently taking — one surface, because they are one subject (how strong is my
+/// team's position right now). Pips / progress fill are optional; the simple HUD leaves them unwired.
 ///
 /// The extra-damage percentage sits on the Vanguard line because Vanguard is what reduces it: a
 /// player watches the number fall as the team buys the vulnerability away, and learns the buff from
@@ -40,7 +40,7 @@ public class TeamScoreDisplay : MonoBehaviour, IHudBindable
     [Tooltip("Image Type = Filled. Progress toward the next Vanguard milestone.")]
     [SerializeField] private Image vanguardProgressFill;
 
-    [Tooltip("Names the next milestone in its real unit (per-player average deposited value).")]
+    [Tooltip("One-line Vanguard tier + the extra damage the local player takes at their position.")]
     [SerializeField] private TextMeshProUGUI vanguardMilestoneText;
 
     [Header("Unlock toast")]
@@ -143,8 +143,9 @@ public class TeamScoreDisplay : MonoBehaviour, IHudBindable
     private void RepaintScores()
     {
         if (scoreManager == null) return;
+        // Mirrored ("BLUE 3 | 9:53 | 1 RED") so each number sits beside the clock it is compared across.
         if (team1ScoreText != null) team1ScoreText.text = $"{team1Label}  {scoreManager.Team1Score}";
-        if (team2ScoreText != null) team2ScoreText.text = $"{team2Label}  {scoreManager.Team2Score}";
+        if (team2ScoreText != null) team2ScoreText.text = $"{scoreManager.Team2Score}  {team2Label}";
     }
 
     private void RepaintVanguard()
@@ -166,15 +167,14 @@ public class TeamScoreDisplay : MonoBehaviour, IHudBindable
 
         if (vanguardMilestoneText != null)
         {
-            int next = scoreManager.NextVanguardAverage(localTeam);
-            string milestone = next > 0
-                ? $"VANGUARD T{tier}   {scoreManager.PerPlayerAverageOf(localTeam)}/{next}"
-                : $"VANGUARD T{tier}   MAX";
+            string milestone = $"TEAM VANGUARD {BuffTierVisual.TierLabel(tier, max)}";
             // Suppressed until LateUpdate has sampled a real position, so the line never briefly
             // claims +0% before the first sample lands.
-            vanguardMilestoneText.text = extraDamagePercent >= 0
-                ? $"{milestone}   +{extraDamagePercent}% DAMAGE TAKEN"
-                : milestone;
+            vanguardMilestoneText.text = extraDamagePercent > 0
+                ? $"{milestone}  ·  YOU TAKE +{extraDamagePercent}% DAMAGE HERE"
+                : extraDamagePercent == 0
+                    ? $"{milestone}  ·  NORMAL DAMAGE HERE"
+                    : milestone;
         }
 
         // Sudden Death maxes Vanguard for both teams at once; its banner announces that. Resolved
@@ -182,7 +182,7 @@ public class TeamScoreDisplay : MonoBehaviour, IHudBindable
         // BuffIconDisplay's check and doesn't depend on Update() having already run this frame.
         bool suddenDeath = MatchManager.Instance != null && MatchManager.Instance.AllBuffsMaxed;
         if (vanguardEdge.Observe(tier) && !suddenDeath && toastFeed != null)
-            toastFeed.Show($"VANGUARD  T{tier}");
+            toastFeed.Show($"TEAM VANGUARD {BuffTierVisual.TierLabel(tier, max)} UNLOCKED");
     }
 
     private void OnDisable() => Unbind();

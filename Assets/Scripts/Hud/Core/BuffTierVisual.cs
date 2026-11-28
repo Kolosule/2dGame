@@ -23,5 +23,13 @@ namespace Game.Hud.Core
         /// make the tier readable EXACTLY, instead of inferred from a colour lerp.
         /// </summary>
         public static bool PipFilled(int pipIndex, int tier) => pipIndex >= 0 && pipIndex < tier;
+
+        /// <summary>Plain-text tier readout: "LOCKED", "LV n", or "MAX" at the top tier.</summary>
+        public static string TierLabel(int tier, int maxTier)
+        {
+            if (tier <= 0) return "LOCKED";
+            if (maxTier > 0 && tier >= maxTier) return "MAX";
+            return "LV " + tier;
+        }
     }
 }

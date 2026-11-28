@@ -233,6 +233,6 @@ public class ScoreboardPanel : MonoBehaviour
         lastTeam2Score = team2;
 
         if (team1ScoreText != null) team1ScoreText.text = $"{team1Label}  {team1}";
-        if (team2ScoreText != null) team2ScoreText.text = $"{team2Label}  {team2}";
+        if (team2ScoreText != null) team2ScoreText.text = $"{team2}  {team2Label}";
     }
 }
