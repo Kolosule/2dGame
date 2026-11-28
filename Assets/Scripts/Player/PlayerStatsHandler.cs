@@ -17,6 +17,9 @@ public class PlayerStatsHandler : NetworkBehaviour
     [Header("Health Bar UI")]
     [SerializeField] private UnityEngine.UI.Image healthBar;
 
+    [Header("Death Visual")]
+    [SerializeField] private SpriteRenderer bodyRenderer;
+
     [Header("Spawn Protection")]
     [Tooltip("Duration of spawn immunity in seconds")]
     [SerializeField] private float spawnImmunityDuration = 1.5f;
@@ -264,17 +267,7 @@ public class PlayerStatsHandler : NetworkBehaviour
         if (HasInputAuthority) Audio.Play2D(AudioCueId.PlayerDeath);
         else Audio.PlayAt(AudioCueId.PlayerDeath, transform.position);
 
-        SpriteRenderer sprite = GetComponentInChildren<SpriteRenderer>();
-        if (sprite != null)
-        {
-            Color color = sprite.color;
-            color.a = 0.5f;
-            sprite.color = color;
-        }
-        else
-        {
-            Debug.LogWarning("PlayerStatsHandler: SpriteRenderer not found in children!");
-        }
+        SetBodyAlpha(0.5f);
     }
 
     /// <summary>
@@ -339,13 +332,19 @@ public class PlayerStatsHandler : NetworkBehaviour
         if (HasInputAuthority) Audio.Play2D(AudioCueId.PlayerRespawn);
         else Audio.PlayAt(AudioCueId.PlayerRespawn, transform.position);
 
-        SpriteRenderer sprite = GetComponentInChildren<SpriteRenderer>();
-        if (sprite != null)
+        SetBodyAlpha(1f);
+    }
+
+    private void SetBodyAlpha(float alpha)
+    {
+        if (bodyRenderer == null)
         {
-            Color color = sprite.color;
-            color.a = 1f;
-            sprite.color = color;
+            Debug.LogWarning("PlayerStatsHandler: body SpriteRenderer not assigned for death/respawn.", this);
+            return;
         }
+        Color color = bodyRenderer.color;
+        color.a = alpha;
+        bodyRenderer.color = color;
     }
 
 }
