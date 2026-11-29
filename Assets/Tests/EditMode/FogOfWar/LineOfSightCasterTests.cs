@@ -118,7 +118,7 @@ public class LineOfSightCasterTests
             var fog = new Color32(5, 6, 7, 200);
             Vector2 origin = new Vector2(1f, 2f);
             Vector2[] directions = { Vector2.right, Vector2.up, Vector2.left, Vector2.down };
-            builder.Begin();
+            builder.Begin(new Vector2(3f, 0f), 4f);
             foreach (Vector2 direction in directions)
                 builder.AddRay(origin, direction, 3f, 4f, 30f, 0f, clear, fog);
             builder.Commit();
@@ -132,10 +132,28 @@ public class LineOfSightCasterTests
             Assert.AreEqual(0, mesh.colors32[0].a);
             Assert.AreEqual(200, mesh.colors32[1].a);
             Assert.AreEqual(200, mesh.colors32[2].a);
+            // World-anchored mist UVs: (position + offset) / tile size.
+            Assert.AreEqual(new Vector2(7f / 4f, 0.5f), mesh.uv[0]);
+            Assert.AreEqual(new Vector2(34f / 4f, 0.5f), mesh.uv[2]);
         }
         finally
         {
             builder.Dispose();
+        }
+    }
+
+    [Test]
+    public void MistTextureRepeatsSoTheWorldMappedPatternTiles()
+    {
+        Texture2D texture = FogNoiseTexture.Create(16, 2, 2, 7, 0.5f);
+        try
+        {
+            Assert.AreEqual(TextureWrapMode.Repeat, texture.wrapModeU);
+            Assert.AreEqual(TextureWrapMode.Repeat, texture.wrapModeV);
+        }
+        finally
+        {
+            Object.DestroyImmediate(texture);
         }
     }
 
