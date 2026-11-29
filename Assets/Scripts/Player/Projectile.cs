@@ -13,6 +13,8 @@ using Game.Combat.Core;
 [RequireComponent(typeof(CircleCollider2D))]
 public class Projectile : NetworkBehaviour
 {
+    private const float LifetimeSeconds = 12f;
+
     [Header("Stun")]
     [SerializeField] private float stunDuration = 1.5f;
     [SerializeField] private bool stunPlayers = true;
@@ -28,6 +30,7 @@ public class Projectile : NetworkBehaviour
     // Networked so every peer (and every pooled reuse) applies the same visual scale.
     // The old spawn-callback localScale write was server-only and leaked across pool reuses.
     [Networked] private float Scale { get; set; }
+    [Networked] private TickTimer LifetimeTimer { get; set; }
 
     private Rigidbody2D rb;
     private bool hasHit;
@@ -59,13 +62,25 @@ public class Projectile : NetworkBehaviour
         if (rb != null) rb.gravityScale = 1f;
 
 
-        if (HasStateAuthority && rb != null)
-            rb.linearVelocity = Direction * Speed;
+        if (HasStateAuthority)
+        {
+            LifetimeTimer = TickTimer.CreateFromSeconds(Runner, LifetimeSeconds);
+            if (rb != null) rb.linearVelocity = Direction * Speed;
+        }
 
         // Runs on every peer that has this projectile — the shooter hears it flat, everyone else
         // positional. Pooled reuse re-runs Spawned(), so a recycled projectile still fires a cue.
         if (HasInputAuthority) Audio.Play2D(AudioCueId.ProjectileFire);
         else Audio.PlayAt(AudioCueId.ProjectileFire, transform.position);
+    }
+
+    public override void FixedUpdateNetwork()
+    {
+        if (!HasStateAuthority || hasHit || !LifetimeTimer.Expired(Runner)) return;
+
+        // Consume before release so a late trigger cannot turn expiration into an impact.
+        hasHit = true;
+        Runner.Despawn(Object);
     }
 
     public override void Render()
