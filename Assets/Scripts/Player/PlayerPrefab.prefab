@@ -702,6 +702,11 @@ MonoBehaviour:
   minPulseHz: 0.8
   maxPulseHz: 2
   pulseFraction: 0.2
+  trailTexture: {fileID: 2800000, guid: 7bfff84701ee6cd40bc351b5d7fe3deb, type: 3}
+  trailValueThreshold: 50
+  trailEmissionRate: 6
+  trailLifetime: 0.6
+  trailSize: 0.2
 --- !u!114 &2806162089583497363
 MonoBehaviour:
   m_ObjectHideFlags: 0
