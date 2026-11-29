@@ -1,0 +1,14 @@
+{
+    "name": "Game.FogOfWar.Vision",
+    "rootNamespace": "Game.FogOfWar.Vision",
+    "references": [ "Game.FogOfWar.Core" ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

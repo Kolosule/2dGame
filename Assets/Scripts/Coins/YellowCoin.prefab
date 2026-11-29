@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 1669198245107018646}
   - component: {fileID: 9012865172248555661}
   - component: {fileID: -131470651806935323}
+  - component: {fileID: 1849546054768054341}
   m_Layer: 10
   m_Name: YellowCoin
   m_TagString: Untagged
@@ -37,6 +38,7 @@ Transform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &2575409780172047751
 SpriteRenderer:
+  serializedVersion: 2
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -82,6 +84,7 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_Sprite: {fileID: -2413806693520163455, guid: a86470a33a6bf42c4b3595704624658b, type: 3}
   m_Color: {r: 1, g: 0.97438526, b: 0, a: 1}
   m_FlipX: 0
@@ -91,7 +94,6 @@ SpriteRenderer:
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_MaskInteraction: 0
   m_SpriteSortPoint: 0
 --- !u!58 &1669198245107018646
 CircleCollider2D:
@@ -142,9 +144,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CoinPickup
   coinData: {fileID: 11400000, guid: 5adc0c645f8334d46847fb569700569f, type: 2}
-  pickupSound: {fileID: 0}
   rotateVisual: 1
   rotationSpeed: 90
+  gravity: 30
+  popUpSpeedMin: 4
+  popUpSpeedMax: 7
+  popSideSpeed: 3
+  pickupRadius: 0.6
+  spawnDelay: 0.25
+  lifetimeSeconds: 30
 --- !u!114 &-131470651806935323
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -164,3 +172,15 @@ MonoBehaviour:
   NetworkedBehaviours:
   - {fileID: 9012865172248555661}
   ForceRemoteRenderTimeframe: 0
+--- !u!114 &1849546054768054341
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6969686131951296390}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef3f3338d16c03a418ca5c2119a03c10, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FogOfWarTarget

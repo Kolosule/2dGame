@@ -195,6 +195,7 @@ public static class DedicatedServerPresentation
             || behaviour is FlagDirectionHud
             || behaviour is FlagCarrierMarker
             || behaviour is CoinCarrierAura
+            || behaviour is FogOfWarSystem
             || behaviour is HitFeedback
             || behaviour is HitFlash
             || behaviour is DamageNumber
