@@ -82,6 +82,44 @@ rules, and the defender's rapid-hit protection are unchanged. Shooting animation
 and local muzzle/tracer feedback occur on release; no charge meter or new art is
 required. Rebuild both client and server after this network input/state change.
 
+### Projectile lifetime
+
+Every networked projectile has a **12-second lifetime**, armed by state authority
+in `Spawned()` and checked against Fusion simulation ticks in `FixedUpdateNetwork()`.
+Misses despawn directly through `Runner.Despawn`, returning to the existing
+`PooledNetworkObjectProvider`; they do not deal damage or emit impact sound, VFX,
+stun, or hit feedback. Each authoritative pooled spawn arms a fresh timer and
+clears the consumed-impact flag. Player/enemy impacts still use the original damage
+and feedback path; ground/wall impacts still despawn immediately. Friendly/self
+contacts still pass through, with the lifetime bounding the remaining flight.
+
+The authored launch speeds are 5-40 units/second, projectile gravity scale is 1,
+and Physics2D gravity is -9.81 units/second squared. Gameplay floor/wall geometry
+spans approximately 400.5 units horizontally and 74 vertically (Y -10 to 64).
+Even a straight-up 40-unit/second shot takes only about 9.71 seconds to descend
+74 units below its starting height. Twelve seconds leaves more than two seconds
+of margin for normal ballistic shots. Revisit this limit if launch speed, map
+height, or gravity changes; straight-line whole-map travel time is not a suitable
+bound for gravity-driven projectiles. Rebuild matching client and server binaries
+because the lifetime timer adds networked state.
+
+`ProjectileLifetimeSimulationTests` runs an offline Fusion runner with the real
+projectile prefab and pooling provider. It checks the expiration tick boundary,
+silent cleanup, physical ground/wall impacts, target damage, ignored friendly/self
+contacts, and same-instance reuse after expiration and impact. The VFX assertions
+temporarily enable presentation so a headless guard cannot hide a mistaken impact
+call. Target-contact tests invoke the trigger handler directly; ground/wall tests
+exercise Physics2D contact on the authored `Ground` layer. The legacy `Wall`-tag
+fallback is unchanged and not exercised: `Wall` is not defined in the project's
+tag configuration.
+
+For live verification, fire tap/full-charge misses and high upward shots in
+Gameplay, confirm they disappear after 12 simulation seconds without an impact
+cue, and then confirm recycled shots still move, hit, and damage normally. Repeat
+with a host and remote client and a dedicated server, including AOI exit/re-entry.
+Offline tests do not establish remote despawn/RPC replication, audible cues, or
+dedicated-server behavior under prolonged firing/load.
+
 ## Authoritative hit flow
 
 1. The server reaches an active melee or damaging-dash tick.
