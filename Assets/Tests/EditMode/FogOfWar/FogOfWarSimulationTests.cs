@@ -130,6 +130,12 @@ public class FogOfWarSimulationTests
         Assert.IsTrue(fogRenderer.enabled);
         Assert.Greater(fogRenderer.GetComponent<MeshFilter>().sharedMesh.vertexCount, 0);
 
+        // Children created while hidden (e.g. the lazily built coin trail) must not give it away.
+        var lateChild = new GameObject("Late child renderer").AddComponent<SpriteRenderer>();
+        lateChild.transform.SetParent(hiddenEnemy.transform, false);
+        Render();
+        AssertHidden(hiddenEnemy, true, "enemy with a renderer added while hidden");
+
         // Walking around the wall reveals the enemy; stepping back keeps it shown for the short linger
         // (expiry itself is covered by the RevealLatch tests, since time does not advance here).
         Place(hiddenEnemy, new Vector2(-3f, 1.05f));

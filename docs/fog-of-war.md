@@ -46,7 +46,9 @@ and marker (orders up to ~100) and below the screen-space HUD.
 Targets are hidden with `Renderer.forceRenderingOff` on every child renderer. That flag is
 separate from the `enabled`/color writes made by stealth fade, death dim, hit flash and the coin
 aura, so those effects keep working while hidden and are correct when the target is revealed.
-Pooled objects un-hide themselves when they are disabled.
+Child renderers are re-collected every frame while hidden, so ones created later (the coin
+carrier's lazily built `CoinTrail` particles) are hidden too. Pooled objects un-hide themselves
+when they are disabled.
 
 ## Setup
 

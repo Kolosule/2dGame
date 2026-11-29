@@ -100,10 +100,11 @@ public class FogOfWarTarget : MonoBehaviour
 
     public void SetHidden(bool hidden)
     {
-        if (IsHidden == hidden) return;
+        if (!hidden && !IsHidden) return;
         IsHidden = hidden;
 
-        // Re-collect on each hide so renderers added since the last hide are covered too.
+        // Re-collect every frame while hidden: children can be created later (CoinCarrierAura
+        // builds its CoinTrail particles lazily) and must not reveal a hidden target's position.
         if (hidden) GetComponentsInChildren(true, renderers);
         for (int i = 0; i < renderers.Count; i++)
         {
