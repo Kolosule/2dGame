@@ -25,7 +25,7 @@ public class Projectile : NetworkBehaviour
     [Networked] private Vector2 Direction { get; set; }
     [Networked] private float Speed { get; set; }
     [Networked] private int BaseDamage { get; set; }
-    [Networked] private Team ShooterTeam { get; set; }
+    [Networked] public Team ShooterTeam { get; private set; }
 
     // Networked so every peer (and every pooled reuse) applies the same visual scale.
     // The old spawn-callback localScale write was server-only and leaked across pool reuses.
