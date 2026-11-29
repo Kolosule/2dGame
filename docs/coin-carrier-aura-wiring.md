@@ -26,6 +26,30 @@ The renderer stays hidden before Fusion spawning, after despawning, when the com
 is disabled, and on dedicated servers. Per-frame reads of valid replicated state also
 handle joining while another player already carries coins.
 
+## High-value sparkle trail
+
+At **50 or more carried value**, moving players leave sparse gold sparkles behind them
+on every viewer. This is separate from the continuous halo: it adds no crown, burst,
+sound, or gameplay effect.
+
+The root component creates a client-only `CoinTrail` ParticleSystem once it first needs
+to emit. It reuses the existing `star_dot.png` sparkle texture and a private copy of the
+halo's sprite material, leaving shared sky/halo assets untouched. Particles stay in
+world space, behind the body, with no collision or inherited velocity.
+
+Prefab defaults are **6 particles per second**, **0.6-second lifetime**, and **0.2-unit
+size**, with a hard cap of **12 live particles**. Alpha fades to zero over the lifetime.
+Movement is measured from rendered position changes, not local input, so remote carriers
+also leave trails. Pauses or slow frames do not accumulate a catch-up burst; teleport-sized
+jumps reset the trail rather than marking a path across the map.
+Movement below 0.05 units/second is ignored; jumps over 2 units between samples clear
+the trail and reset its movement baseline.
+
+Stopping prevents new emission while existing sparkles fade naturally. Stealth, carried
+value below 50, death, despawn, disabling the component, or headless presentation
+**immediately clears all existing sparkles**. Hidden players must not leave a revealing trail.
+The child and its owned material are cleaned up with the player.
+
 ## Verification
 
 Run EditMode `AuraIntensityTests` and `CoinCarrierAuraConfigurationTests`.
@@ -37,3 +61,7 @@ In a two-peer session, compare values 0, 1, 10, 25, 50, and above 50; both peers
 see increasing brightness, size, and pulse speed, capped at 50. Crossing the former
 5/15/30 boundaries must not jump. Check stealth on/off, deposit, death/respawn,
 late joining with an existing carrier, and dedicated-server presentation suppression.
+For the trail, check moving versus stationary at values 49, 50, and above. Existing particles
+must remain in world space and fade after stopping, but disappear immediately on stealth,
+death, or value loss. Check re-enable, teleport/respawn, and that headless players never
+create a `CoinTrail` child.

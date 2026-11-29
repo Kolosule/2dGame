@@ -446,6 +446,99 @@ public class DirectionalMeleeSimulationTests
             Set(inventory, "TotalCoinValue", 0);
             Invoke(aura, "Update");
             Assert.IsFalse(halo.enabled, "Cleared inventory must hide the halo.");
+            VerifyCoinTrail(player, inventory, buffs, aura, headlessActive);
+        }
+
+        headlessActive.SetValue(null, true);
+        Player headless = SpawnPlayer(new Vector2(8f, 2f), "Team1");
+        Set(Component(headless.Object, "NetworkedPlayerInventory"), "TotalCoinValue", 50);
+        Invoke(Component(headless.Object, "CoinCarrierAura"), "UpdateTrail", 0.2f);
+        Assert.IsNull(headless.Object.transform.Find("CoinTrail"));
+        headlessActive.SetValue(null, false);
+    }
+
+    private void VerifyCoinTrail(Player player, Component inventory, Component buffs, Component aura,
+        FieldInfo headlessActive)
+    {
+        Set(inventory, "TotalCoinValue", 49);
+        AdvanceCoinTrail(player, aura, moving: true);
+        Assert.IsNull(player.Object.transform.Find("CoinTrail"), "Below 50 must not emit.");
+        Set(inventory, "TotalCoinValue", 50);
+        AdvanceCoinTrail(player, aura, moving: false);
+        Assert.IsNull(player.Object.transform.Find("CoinTrail"), "Stationary carriers must not emit.");
+        AdvanceCoinTrail(player, aura, moving: true);
+        ParticleSystem particles = player.Object.transform.Find("CoinTrail").GetComponent<ParticleSystem>();
+        Assert.That(particles.particleCount, Is.InRange(5, 6), "One second of motion should emit about six sparkles.");
+        var settings = new SerializedObject(aura);
+        var halo = (SpriteRenderer)settings.FindProperty("auraRenderer").objectReferenceValue;
+        Material material = particles.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+        Assert.AreNotSame(halo.sharedMaterial, material);
+        Assert.AreSame(settings.FindProperty("trailTexture").objectReferenceValue, material.mainTexture);
+        Texture sharedTexture = halo.sharedMaterial.mainTexture;
+
+        int count = particles.particleCount;
+        AdvanceCoinTrail(player, aura, moving: false);
+        Assert.AreEqual(count, particles.particleCount, "Standing still must add no particles.");
+        var live = new ParticleSystem.Particle[12];
+        particles.GetParticles(live);
+        Vector3 oldPosition = live[0].position;
+        player.Object.transform.position += Vector3.right * 0.5f;
+        Invoke(aura, "UpdateTrail", 0.01f);
+        particles.GetParticles(live);
+        Assert.AreEqual(oldPosition, live[0].position, "Existing sparkles must remain in world space.");
+        for (int frame = 0; frame < 61; frame++)
+            particles.Simulate(0.01f, false, false, false);
+        Assert.AreEqual(0, particles.particleCount, "Stopped sparkles must expire within 0.6 seconds.");
+
+        Set(inventory, "TotalCoinValue", 75);
+        AdvanceCoinTrail(player, aura, moving: true);
+        Assert.Greater(particles.particleCount, 0, "Above 50 must also emit.");
+        particles.Emit(100);
+        Assert.LessOrEqual(particles.particleCount, 12, "The live-particle cap must hold under excessive emission.");
+
+        foreach (string reason in new[] { "stealth", "value", "death", "disable", "headless", "teleport" })
+        {
+            particles.Play();
+            particles.Emit(1);
+            Assert.Greater(particles.particleCount, 0);
+            switch (reason)
+            {
+                case "stealth": Set(buffs, "IsStealthed", (NetworkBool)true); break;
+                case "value": Set(inventory, "TotalCoinValue", 49); break;
+                case "death": Set(player.Stats, "IsDead", true); break;
+                case "disable": ((UnityEngine.Behaviour)aura).enabled = false; break;
+                case "headless": headlessActive.SetValue(null, true); break;
+                case "teleport":
+                    Invoke(aura, "UpdateTrail", 0.01f);
+                    player.Object.transform.position += Vector3.right * 10f;
+                    break;
+            }
+            if (reason != "disable") Invoke(aura, "UpdateTrail", 0.01f);
+            Assert.AreEqual(0, particles.particleCount, reason + " must immediately clear existing sparkles.");
+            Set(buffs, "IsStealthed", (NetworkBool)false);
+            Set(inventory, "TotalCoinValue", 50);
+            Set(player.Stats, "IsDead", false);
+            headlessActive.SetValue(null, false);
+            ((UnityEngine.Behaviour)aura).enabled = true;
+        }
+
+        Invoke(aura, "UpdateTrail", 0.2f);
+        Assert.AreEqual(0, particles.particleCount, "Re-enable must baseline without a catch-up burst.");
+        player.Object.transform.position += Vector3.right * 0.1f;
+        Invoke(aura, "UpdateTrail", 1f);
+        Assert.AreEqual(1, particles.particleCount, "A slow frame must emit at most one sparkle.");
+        Assert.AreSame(sharedTexture, halo.sharedMaterial.mainTexture, "Do not modify shared sky/halo material.");
+        runner.Despawn(player.Object);
+        Invoke(aura, "UpdateTrail", 0.2f);
+        Assert.AreEqual(0, particles.particleCount, "Despawn must clear the trail without unsafe network reads.");
+    }
+
+    private static void AdvanceCoinTrail(Player player, Component aura, bool moving)
+    {
+        for (int frame = 0; frame < 60; frame++)
+        {
+            if (moving) player.Object.transform.position += Vector3.right * (5f / 60f);
+            Invoke(aura, "UpdateTrail", 1f / 60f);
         }
     }
 
