@@ -8,7 +8,7 @@ using Game.Combat.Core;
 /// <summary>
 /// Tick-based, networked combat. Driven by PlayerController.FixedUpdateNetwork.
 /// Melee detection/damage and projectile spawning run under StateAuthority only.
-/// Melee cooldowns and ranged charge state predict and reconcile with the simulation.
+/// Melee cooldowns and ranged charge/cooldown state predict and reconcile with the simulation.
 /// </summary>
 public class PlayerCombat : NetworkBehaviour
 {
@@ -49,9 +49,12 @@ public class PlayerCombat : NetworkBehaviour
     [Tooltip("Launch speed for an uncharged tap.")]
     [SerializeField, Min(0f)] private float projectileMinimumSpeed = 5f;
     [SerializeField] private float projectileScale = 1f;
-    [Tooltip("Seconds held to reach maximum launch speed. There is no firing cooldown.")]
+    [Tooltip("Total seconds split equally between post-shot cooldown and charging to maximum launch speed.")]
+    [FormerlySerializedAs("projectileChargeTime")]
     [FormerlySerializedAs("projectileCooldown")]
-    [SerializeField, Min(0.01f)] private float projectileChargeTime = 0.5f;
+    [SerializeField, Min(0.01f)] private float projectileTimingBudget = 0.5f;
+
+    private float ProjectilePhaseTime => projectileTimingBudget * 0.5f;
 
     [Header("Shoot Prediction (cosmetic, firing client only)")]
     [Tooltip("Optional muzzle-flash prefab spawned instantly on the firing client. Null = tracer only.")]
@@ -95,11 +98,14 @@ public class PlayerCombat : NetworkBehaviour
     [Networked] private uint LastShootCancelSequence { get; set; }
     [Networked] private NetworkBool IsChargingShot { get; set; }
     [Networked] private int ChargeStartTick { get; set; }
+    [Networked] private NetworkBool IsShotCoolingDown { get; set; }
+    [Networked] private int ShotCooldownStartTick { get; set; }
 
     private RangedCharge ShotCharge
     {
         get => new RangedCharge(
-            HasShootInput, LastShootSequence, IsChargingShot, ChargeStartTick, LastShootCancelSequence);
+            HasShootInput, LastShootSequence, IsChargingShot, ChargeStartTick, LastShootCancelSequence,
+            IsShotCoolingDown, ShotCooldownStartTick);
         set
         {
             HasShootInput = value.HasInput;
@@ -107,6 +113,8 @@ public class PlayerCombat : NetworkBehaviour
             LastShootCancelSequence = value.CancellationSequence;
             IsChargingShot = value.IsCharging;
             ChargeStartTick = value.StartTick;
+            IsShotCoolingDown = value.IsCoolingDown;
+            ShotCooldownStartTick = value.CooldownStartTick;
         }
     }
 
@@ -149,11 +157,12 @@ public class PlayerCombat : NetworkBehaviour
     private void ValidateRangedConfiguration()
     {
         rangedConfigurationValid = RangedCharge.IsConfigurationValid(
-            projectileMinimumSpeed, projectileSpeed, projectileChargeTime);
+            projectileMinimumSpeed, projectileSpeed, ProjectilePhaseTime);
         if (!rangedConfigurationValid)
             Debug.LogError(
                 "PlayerCombat: ranged attacks require finite speeds (0 <= minimum <= maximum, " +
-                "maximum > 0) and a positive charge time. Ranged attacks are disabled until corrected.", this);
+                "maximum > 0) and a positive timing budget for cooldown and charge. " +
+                "Ranged attacks are disabled until corrected.", this);
     }
 
     private static ContactFilter2D CreateLayerFilter(int layerMask)
@@ -226,7 +235,7 @@ public class PlayerCombat : NetworkBehaviour
             return false;
 
         int ticks = RangedCharge.ElapsedTicks(Runner.Tick, ChargeStartTick);
-        progress = RangedCharge.ResolveFraction(ticks, Runner.DeltaTime, projectileChargeTime);
+        progress = RangedCharge.ResolveFraction(ticks, Runner.DeltaTime, ProjectilePhaseTime);
         return true;
     }
 
@@ -241,12 +250,13 @@ public class PlayerCombat : NetworkBehaviour
         RangedCharge charge = ShotCharge;
         int? chargeTicks = charge.Sample(
             Runner.Tick, input.ShootSequence, input.Buttons.IsSet((int)PlayerButton.Shoot),
-            input.ShootCancelSequence);
+            input.ShootCancelSequence,
+            cooldownTicks: Mathf.Max(1, Mathf.CeilToInt(ProjectilePhaseTime / Runner.DeltaTime)));
         ShotCharge = charge;
         if (!chargeTicks.HasValue) return;
 
         float speed = RangedCharge.ResolveSpeed(
-            chargeTicks.Value, Runner.DeltaTime, projectileMinimumSpeed, projectileSpeed, projectileChargeTime);
+            chargeTicks.Value, Runner.DeltaTime, projectileMinimumSpeed, projectileSpeed, ProjectilePhaseTime);
         ShootProjectile(input.AimWorldPoint, speed);
     }
 

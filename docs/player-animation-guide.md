@@ -134,8 +134,11 @@ Ordinary side/up and projectile knockback are unchanged.
 
 Ranged attacks charge while the shoot control is held and call `TriggerShoot()` only
 on release. Charging does not latch the Shoot pose or play firing effects. The player
-prefab ramps launch speed from 5 to 40 over 2 seconds, with no ranged firing cooldown;
-holding longer retains full charge until release. There is no separate charge animation.
+prefab splits its 2-second timing budget into a 1-second post-shot cooldown and a
+1-second charge, ramping launch speed from 5 to 40. Holding longer retains full charge
+until release. Charging is blocked during cooldown and requires a fresh press afterward;
+blocked inputs do not trigger the Shoot pose or firing effects. There is no separate
+charge animation.
 
 ---
 
