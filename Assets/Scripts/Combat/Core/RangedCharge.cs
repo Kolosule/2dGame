@@ -10,20 +10,41 @@ namespace Game.Combat.Core
         public uint CancellationSequence { get; private set; }
         public bool IsCharging { get; private set; }
         public int StartTick { get; private set; }
+        public bool IsCoolingDown { get; private set; }
+        public int CooldownStartTick { get; private set; }
 
         public RangedCharge(
-            bool hasInput, uint inputSequence, bool isCharging, int startTick, uint cancellationSequence = 0)
+            bool hasInput, uint inputSequence, bool isCharging, int startTick, uint cancellationSequence = 0,
+            bool isCoolingDown = false, int cooldownStartTick = 0)
         {
             HasInput = hasInput;
             InputSequence = inputSequence;
             CancellationSequence = cancellationSequence;
             IsCharging = isCharging;
             StartTick = startTick;
+            IsCoolingDown = isCoolingDown;
+            CooldownStartTick = cooldownStartTick;
         }
 
         /// <summary>Returns charge ticks for a released shot, or null when no shot was released.</summary>
-        public int? Sample(int currentTick, uint inputSequence, bool held, uint cancellationSequence = 0)
+        public int? Sample(
+            int currentTick, uint inputSequence, bool held, uint cancellationSequence = 0, int cooldownTicks = 0)
         {
+            if (cooldownTicks < 0)
+                throw new ArgumentOutOfRangeException(nameof(cooldownTicks));
+
+            if (IsCoolingDown)
+            {
+                if (ElapsedTicks(currentTick, CooldownStartTick) < cooldownTicks)
+                {
+                    // Consume blocked edges so holding through expiration cannot start a charge.
+                    Cancel(inputSequence, cancellationSequence);
+                    return null;
+                }
+                IsCoolingDown = false;
+                CooldownStartTick = 0;
+            }
+
             if (!HasInput || cancellationSequence != CancellationSequence)
             {
                 Cancel(inputSequence, cancellationSequence);
@@ -44,9 +65,14 @@ namespace Game.Combat.Core
                     chargeTicks = 0;
             }
 
-            // A release/repress fires the old charge and starts the next one on this tick.
-            IsCharging = held;
-            StartTick = held ? currentTick : 0;
+            if (chargeTicks.HasValue && cooldownTicks > 0)
+            {
+                IsCoolingDown = true;
+                CooldownStartTick = currentTick;
+            }
+
+            IsCharging = held && !IsCoolingDown;
+            StartTick = IsCharging ? currentTick : 0;
             return chargeTicks;
         }
 

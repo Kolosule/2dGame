@@ -8,15 +8,15 @@ public class RangedChargeTests
 
     [TestCase(-1, 5f)]
     [TestCase(0, 5f)]
-    [TestCase(1, 5.2734375f)]
-    [TestCase(64, 22.5f)]
-    [TestCase(127, 39.7265625f)]
-    [TestCase(128, 40f)]
+    [TestCase(1, 5.546875f)]
+    [TestCase(32, 22.5f)]
+    [TestCase(63, 39.453125f)]
+    [TestCase(64, 40f)]
     [TestCase(129, 40f)]
     [TestCase(640, 40f)]
-    public void Speed_Reaches_Existing_Maximum_At_Two_Seconds(int ticks, float expected)
+    public void Speed_Reaches_Existing_Maximum_At_One_Second(int ticks, float expected)
     {
-        Assert.AreEqual(expected, RangedCharge.ResolveSpeed(ticks, 1f / 64f, 5f, 40f, 2f), 0.00001f);
+        Assert.AreEqual(expected, RangedCharge.ResolveSpeed(ticks, 1f / 64f, 5f, 40f, 1f), 0.00001f);
     }
 
     [TestCase(32)]
@@ -24,22 +24,22 @@ public class RangedChargeTests
     [TestCase(128)]
     public void Charge_Uses_Simulation_Time_Not_Render_Frames(int tickRate)
     {
-        Assert.AreEqual(22.5f, RangedCharge.ResolveSpeed(tickRate, 1f / tickRate, 5f, 40f, 2f));
-        Assert.AreEqual(40f, RangedCharge.ResolveSpeed(tickRate * 2, 1f / tickRate, 5f, 40f, 2f));
+        Assert.AreEqual(22.5f, RangedCharge.ResolveSpeed(tickRate / 2, 1f / tickRate, 5f, 40f, 1f));
+        Assert.AreEqual(40f, RangedCharge.ResolveSpeed(tickRate, 1f / tickRate, 5f, 40f, 1f));
     }
 
     [TestCase(-1, 0f)]
     [TestCase(0, 0f)]
-    [TestCase(32, 0.25f)]
-    [TestCase(64, 0.5f)]
-    [TestCase(128, 1f)]
+    [TestCase(16, 0.25f)]
+    [TestCase(32, 0.5f)]
+    [TestCase(64, 1f)]
     [TestCase(256, 1f)]
     public void Fraction_Matches_Projectile_Speed_And_Clamps(int ticks, float expected)
     {
-        float fraction = RangedCharge.ResolveFraction(ticks, 1f / 64f, 2f);
+        float fraction = RangedCharge.ResolveFraction(ticks, 1f / 64f, 1f);
         Assert.AreEqual(expected, fraction);
         Assert.AreEqual(5f + 35f * fraction,
-            RangedCharge.ResolveSpeed(ticks, 1f / 64f, 5f, 40f, 2f));
+            RangedCharge.ResolveSpeed(ticks, 1f / 64f, 5f, 40f, 1f));
     }
 
     [Test]
@@ -47,7 +47,7 @@ public class RangedChargeTests
     {
         int elapsed = RangedCharge.ElapsedTicks(int.MinValue + 1, int.MaxValue - 1);
         Assert.AreEqual(3, elapsed);
-        Assert.AreEqual(3f / 128f, RangedCharge.ResolveFraction(elapsed, 1f / 64f, 2f));
+        Assert.AreEqual(3f / 64f, RangedCharge.ResolveFraction(elapsed, 1f / 64f, 1f));
         Assert.AreEqual(0, RangedCharge.ElapsedTicks(99, 100));
     }
 
@@ -95,13 +95,17 @@ public class RangedChargeTests
     }
 
     [Test]
-    public void Consecutive_Shots_Do_Not_Wait_For_A_Cooldown()
+    public void Consecutive_Shots_Wait_For_One_Second_Of_Cooldown()
     {
         RangedCharge charge = Ready();
-        charge.Sample(100, 1, true);
-        Assert.AreEqual(1, charge.Sample(101, 2, false));
-        charge.Sample(102, 3, true);
-        Assert.AreEqual(1, charge.Sample(103, 4, false));
+        charge.Sample(100, 1, true, cooldownTicks: 64);
+        Assert.AreEqual(1, charge.Sample(101, 2, false, cooldownTicks: 64));
+        Assert.IsNull(charge.Sample(102, 3, true, cooldownTicks: 64));
+        Assert.IsFalse(charge.IsCharging);
+        Assert.IsNull(charge.Sample(103, 4, false, cooldownTicks: 64));
+        Assert.IsNull(charge.Sample(165, 5, true, cooldownTicks: 64));
+        Assert.IsTrue(charge.IsCharging);
+        Assert.AreEqual(1, charge.Sample(166, 6, false, cooldownTicks: 64));
     }
 
     [Test]
@@ -114,24 +118,134 @@ public class RangedChargeTests
     }
 
     [Test]
-    public void Release_And_Repress_Fires_Old_Charge_And_Starts_New_Charge()
+    public void Release_And_Repress_Fires_Old_Charge_Without_Starting_New_Charge()
     {
         RangedCharge charge = Ready();
-        charge.Sample(100, 1, true);
-        Assert.AreEqual(32, charge.Sample(132, 3, true));
-        Assert.IsTrue(charge.IsCharging);
-        Assert.AreEqual(132, charge.StartTick);
-        Assert.AreEqual(32, charge.Sample(164, 4, false));
+        charge.Sample(100, 1, true, cooldownTicks: 64);
+        Assert.AreEqual(32, charge.Sample(132, 3, true, cooldownTicks: 64));
+        Assert.IsFalse(charge.IsCharging);
+        Assert.AreEqual(0, charge.StartTick);
+        Assert.IsNull(charge.Sample(196, 3, true, cooldownTicks: 64));
+        Assert.IsNull(charge.Sample(197, 4, false, cooldownTicks: 64));
+        Assert.IsNull(charge.Sample(198, 5, true, cooldownTicks: 64));
+        Assert.AreEqual(1, charge.Sample(199, 6, false, cooldownTicks: 64));
     }
 
     [Test]
-    public void Tap_Then_Hold_Between_Polls_Fires_Tap_And_Starts_Hold()
+    public void Tap_Then_Hold_Between_Polls_Fires_Tap_And_Blocks_Hold()
     {
         RangedCharge charge = Ready();
-        Assert.AreEqual(0, charge.Sample(100, 3, true));
-        Assert.IsTrue(charge.IsCharging);
-        Assert.AreEqual(100, charge.StartTick);
-        Assert.AreEqual(64, charge.Sample(164, 4, false));
+        Assert.AreEqual(0, charge.Sample(100, 3, true, cooldownTicks: 64));
+        Assert.IsFalse(charge.IsCharging);
+        Assert.IsTrue(charge.IsCoolingDown);
+        Assert.AreEqual(100, charge.CooldownStartTick);
+        Assert.IsNull(charge.Sample(164, 4, false, cooldownTicks: 64));
+    }
+
+    [TestCase(32)]
+    [TestCase(64)]
+    [TestCase(128)]
+    public void Cooldown_Blocks_Taps_Until_Exact_Expiration_Tick(int tickRate)
+    {
+        RangedCharge charge = Ready();
+        Assert.AreEqual(0, charge.Sample(100, 2, false, cooldownTicks: tickRate));
+        Assert.IsNull(charge.Sample(100 + tickRate - 1, 4, false, cooldownTicks: tickRate));
+        Assert.IsTrue(charge.IsCoolingDown);
+        Assert.AreEqual(0, charge.Sample(100 + tickRate, 6, false, cooldownTicks: tickRate));
+        Assert.AreEqual(100 + tickRate, charge.CooldownStartTick);
+    }
+
+    [Test]
+    public void Holding_Through_Cooldown_Requires_A_Fresh_Press_After_Expiration()
+    {
+        RangedCharge charge = Ready();
+        charge.Sample(100, 2, false, cooldownTicks: 64);
+        Assert.IsNull(charge.Sample(163, 3, true, cooldownTicks: 64));
+        Assert.IsNull(charge.Sample(164, 3, true, cooldownTicks: 64));
+        Assert.IsNull(charge.Sample(228, 3, true, cooldownTicks: 64));
+        Assert.IsFalse(charge.IsCharging);
+        Assert.IsNull(charge.Sample(229, 4, false, cooldownTicks: 64));
+        Assert.IsNull(charge.Sample(230, 5, true, cooldownTicks: 64));
+        Assert.AreEqual(230, charge.StartTick);
+        Assert.AreEqual(64, charge.Sample(294, 6, false, cooldownTicks: 64));
+    }
+
+    [Test]
+    public void Cancellation_Does_Not_Reset_Or_Extend_Cooldown()
+    {
+        RangedCharge charge = Ready();
+        charge.Sample(100, 2, false, cooldownTicks: 64);
+        charge.Cancel(2, 1);
+        Assert.IsTrue(charge.IsCoolingDown);
+        Assert.AreEqual(100, charge.CooldownStartTick);
+        Assert.IsNull(charge.Sample(163, 4, false, 1, cooldownTicks: 64));
+        Assert.AreEqual(0, charge.Sample(164, 6, false, 1, cooldownTicks: 64));
+    }
+
+    [Test]
+    public void Cancellation_Without_Input_Preserves_Cooldown_And_Baselines_Returned_Input()
+    {
+        RangedCharge charge = Ready();
+        charge.Sample(100, 2, false, cooldownTicks: 64);
+        charge.Cancel(null);
+        Assert.IsTrue(charge.IsCoolingDown);
+        Assert.IsNull(charge.Sample(164, 4, false, cooldownTicks: 64));
+        Assert.IsFalse(charge.IsCoolingDown);
+        Assert.AreEqual(0, charge.Sample(165, 6, false, cooldownTicks: 64));
+    }
+
+    [Test]
+    public void Cooldown_Cancellation_Sequence_Discards_Stale_Clicks()
+    {
+        RangedCharge charge = Ready();
+        charge.Sample(100, 2, false, cooldownTicks: 64);
+        Assert.IsNull(charge.Sample(163, 4, false, 1, cooldownTicks: 64));
+        Assert.AreEqual(1u, charge.CancellationSequence);
+        Assert.IsNull(charge.Sample(164, 4, false, 1, cooldownTicks: 64));
+        Assert.AreEqual(0, charge.Sample(165, 6, false, 1, cooldownTicks: 64));
+    }
+
+    [TestCase(0)]
+    [TestCase(int.MaxValue - 31)]
+    public void Cooldown_Handles_Tick_Zero_And_Wrap(int shotTick)
+    {
+        var charge = new RangedCharge(true, uint.MaxValue - 1, false, 0);
+        Assert.AreEqual(0, charge.Sample(shotTick, 0, false, cooldownTicks: 64));
+        Assert.IsNull(charge.Sample(unchecked(shotTick + 63), 2, false, cooldownTicks: 64));
+        Assert.AreEqual(0, charge.Sample(unchecked(shotTick + 64), 4, false, cooldownTicks: 64));
+    }
+
+    [Test]
+    public void Reconstructing_Rollback_State_Preserves_Cooldown_And_Shot_Replay()
+    {
+        RangedCharge charge = Ready();
+        charge.Sample(100, 2, false, cooldownTicks: 64);
+        charge.Sample(163, 3, true, cooldownTicks: 64);
+        var snapshot = new RangedCharge(
+            charge.HasInput, charge.InputSequence, charge.IsCharging, charge.StartTick,
+            charge.CancellationSequence, charge.IsCoolingDown, charge.CooldownStartTick);
+
+        Assert.IsNull(charge.Sample(164, 3, true, cooldownTicks: 64));
+        charge.Sample(165, 4, false, cooldownTicks: 64);
+        charge.Sample(166, 5, true, cooldownTicks: 64);
+        int? first = charge.Sample(230, 6, false, cooldownTicks: 64);
+        Assert.AreEqual(64, first);
+
+        charge = snapshot;
+        Assert.IsNull(charge.Sample(164, 3, true, cooldownTicks: 64));
+        Assert.IsFalse(charge.IsCharging);
+        charge.Sample(165, 4, false, cooldownTicks: 64);
+        charge.Sample(166, 5, true, cooldownTicks: 64);
+        Assert.AreEqual(first, charge.Sample(230, 6, false, cooldownTicks: 64));
+        Assert.AreEqual(230, charge.CooldownStartTick);
+        Assert.IsNull(charge.Sample(231, 6, false, cooldownTicks: 64));
+    }
+
+    [Test]
+    public void Negative_Cooldown_Is_Explicitly_Rejected()
+    {
+        RangedCharge charge = Ready();
+        Assert.Throws<ArgumentOutOfRangeException>(() => charge.Sample(100, 2, false, cooldownTicks: -1));
     }
 
     [Test]

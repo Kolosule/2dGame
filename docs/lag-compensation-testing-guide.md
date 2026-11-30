@@ -62,25 +62,33 @@ semantics.
 ## Charged ranged attacks
 
 Hold right mouse, Left Alt, or gamepad west to charge; release to fire. The player
-prefab's former 2-second ranged cooldown is now the full-charge duration. Launch
-speed increases linearly from 5 on an uncharged tap to 40 at 2 seconds (22.5 at
-1 second), and stays at 40 for longer holds. There is no post-shot cooldown or
-automatic shot at full charge. Aim is taken at release.
+prefab's 2-second timing budget is split equally between a 1-second post-shot
+cooldown and a 1-second full-charge duration. Launch speed increases linearly
+from 5 on an uncharged tap to 40 at 1 second (22.5 at 0.5 seconds), and stays at
+40 for longer holds. There is no automatic shot at full charge. Aim is taken at release.
+`projectileTimingBudget` preserves former `projectileChargeTime` and
+`projectileCooldown` overrides; each phase uses half that authored value.
 
-`PlayerCombat` stores the charge start tick and consumed shoot/cancellation sequences in
+`PlayerCombat` stores charge/cooldown state and consumed shoot/cancellation sequences in
 Fusion's rollback state. The server computes launch speed rather than accepting a
 client-provided strength. A shoot-specific Input System button action retains
 press/release transitions between polls and combines the existing bindings.
-Repeated input does not repeat a shot, and a release/repress can start the next
-charge immediately. Very short taps between polls use minimum speed.
+Repeated input does not repeat a shot. Every accepted shot, including a tap,
+starts cooldown; charging and shooting inputs during cooldown are discarded,
+not queued. Holding through expiration cannot start charging: release and press
+again after cooldown. A release/repress on the firing tick fires the old charge
+but cannot start the next one. Very short taps between polls use minimum speed.
 
 Death, disabled combat, match input locks, and local control/focus loss cancel
 charge rather than firing it. A held control must be released before starting a
-new charge after cancellation. Missing network input alone is not a release.
+new charge after cancellation. Cancellation does not clear or extend cooldown.
+Missing network input alone is not a release.
 Melee cooldowns, projectile damage, gravity, stun, scale, collision, friendly-fire
 rules, and the defender's rapid-hit protection are unchanged. Shooting animation
-and local muzzle/tracer feedback occur on release; no charge meter or new art is
-required. Rebuild both client and server after this network input/state change.
+and local muzzle/tracer feedback occur only on an accepted release. The existing
+charge bar fills over the shorter charge duration and is hidden during cooldown;
+no new cooldown UI or art is required. Rebuild both client and server after this
+networked cooldown-state change.
 
 ### Projectile lifetime
 
@@ -231,11 +239,14 @@ At each condition, run once with **Enable Lag Compensation** off and once with i
 - moving attacker and both players moving
 - jump/aerial, ground-pound, and damaging-dash hits
 - physical projectile at a moving target and a target beside a wall
-- ranged taps, 1-second holds, 2-second holds, and longer holds: speeds 5 (uncharged),
+- ranged taps, 0.5-second holds, 1-second holds, and longer holds: speeds 5 (uncharged),
   22.5, 40, and 40 respectively, measured as launch velocity rather than later
   gravity-affected velocity
-- no shot while holding; exactly one shot on release; repeated quick shots without
-  waiting 2 seconds; release/repress between polls; and aim changes before release
+- no shot while holding; exactly one shot on release; taps blocked during the
+  1-second cooldown and accepted at expiration; release/repress between polls;
+  and aim changes before release
+- holding through cooldown expiration does not charge or fire; a fresh press
+  afterward starts charging, and cancellation does not reset the cooldown
 - ranged charge cancelled by death, combat disabling, a match input lock, or focus
   loss, with no stale shot when controls return
 - host and remote-client shots: matching launch speed and no repeated muzzle,
