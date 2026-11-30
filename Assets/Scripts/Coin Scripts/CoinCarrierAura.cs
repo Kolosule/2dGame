@@ -142,17 +142,14 @@ public class CoinCarrierAura : MonoBehaviour
             ClearTrail();
             return;
         }
-        if (deltaTime <= 0f || distance <= MinTrailSpeed * deltaTime)
-        {
-            emissionElapsed = 0f;
-            return;
-        }
+        if (deltaTime <= 0f) return;
 
-        emissionElapsed += deltaTime;
         float interval = 1f / trailEmissionRate;
-        if (emissionElapsed < interval) return;
-        // Never catch up missed frames with a burst.
-        emissionElapsed %= interval;
+        // Movement ticks can leave unchanged render frames between position updates.
+        // Keep at most one emission ready, but only emit on observed movement.
+        emissionElapsed = Mathf.Min(emissionElapsed + deltaTime, interval);
+        if (distance <= MinTrailSpeed * deltaTime || emissionElapsed < interval) return;
+        emissionElapsed = 0f;
         if (trail == null) CreateTrail();
         if (!trail.isPlaying) trail.Play();
         trail.Emit(1);

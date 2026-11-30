@@ -40,7 +40,10 @@ world space, behind the body, with no collision or inherited velocity.
 Prefab defaults are **6 particles per second**, **0.6-second lifetime**, and **0.2-unit
 size**, with a hard cap of **12 live particles**. Alpha fades to zero over the lifetime.
 Movement is measured from rendered position changes, not local input, so remote carriers
-also leave trails. Pauses or slow frames do not accumulate a catch-up burst; teleport-sized
+also leave trails. The emission clock spans unchanged render frames between physics/network
+ticks, retaining at most one ready sparkle and emitting only when movement is observed.
+Standing still emits nothing; resuming may emit one ready sparkle, never a catch-up burst.
+Pauses or slow frames do not accumulate a catch-up burst; teleport-sized
 jumps reset the trail rather than marking a path across the map.
 Movement below 0.05 units/second is ignored; jumps over 2 units between samples clear
 the trail and reset its movement baseline.

@@ -466,6 +466,11 @@ public class DirectionalMeleeSimulationTests
         Set(inventory, "TotalCoinValue", 50);
         AdvanceCoinTrail(player, aura, moving: false);
         Assert.IsNull(player.Object.transform.Find("CoinTrail"), "Stationary carriers must not emit.");
+        AdvanceQuantizedCoinTrail(player, aura, renderFrames: 144, movementTicks: 60);
+        Transform quantizedTrail = player.Object.transform.Find("CoinTrail");
+        Assert.IsNotNull(quantizedTrail, "Tick-based movement between render frames must still emit.");
+        Assert.That(quantizedTrail.GetComponent<ParticleSystem>().particleCount, Is.InRange(5, 6));
+        Invoke(aura, "ClearTrail");
         AdvanceCoinTrail(player, aura, moving: true);
         ParticleSystem particles = player.Object.transform.Find("CoinTrail").GetComponent<ParticleSystem>();
         Assert.That(particles.particleCount, Is.InRange(5, 6), "One second of motion should emit about six sparkles.");
@@ -539,6 +544,22 @@ public class DirectionalMeleeSimulationTests
         {
             if (moving) player.Object.transform.position += Vector3.right * (5f / 60f);
             Invoke(aura, "UpdateTrail", 1f / 60f);
+        }
+    }
+
+    private static void AdvanceQuantizedCoinTrail(Player player, Component aura, int renderFrames, int movementTicks)
+    {
+        float elapsed = 0f;
+        float tickTime = 1f / movementTicks;
+        for (int frame = 0; frame < renderFrames; frame++)
+        {
+            elapsed += 1f / renderFrames;
+            if (elapsed >= tickTime)
+            {
+                player.Object.transform.position += Vector3.right * (5f * tickTime);
+                elapsed -= tickTime;
+            }
+            Invoke(aura, "UpdateTrail", 1f / renderFrames);
         }
     }
 
