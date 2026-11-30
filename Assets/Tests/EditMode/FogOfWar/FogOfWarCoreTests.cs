@@ -152,6 +152,40 @@ public class FogOfWarCoreTests
         Assert.IsEmpty(indices);
     }
 
+    [Test]
+    public void MistNoiseTilesSeamlesslyAndStaysInRange()
+    {
+        float min = 1f, max = 0f;
+        for (int i = 0; i < 32; i++)
+        {
+            float u = i / 32f, v = (i * 7 % 32) / 32f;
+            float n = FogNoise.Sample(u, v, 4, 4, 1337);
+            min = System.Math.Min(min, n);
+            max = System.Math.Max(max, n);
+            Assert.That(n, Is.InRange(0f, 1f));
+            Assert.AreEqual(n, FogNoise.Sample(u + 1f, v, 4, 4, 1337), 1e-4f, "u wraps");
+            Assert.AreEqual(n, FogNoise.Sample(u, v - 1f, 4, 4, 1337), 1e-4f, "v wraps");
+            Assert.AreEqual(n, FogNoise.Sample(u, v, 4, 4, 1337), "deterministic");
+        }
+        Assert.Greater(max - min, 0.2f, "The mist must not be flat.");
+    }
+
+    [TestCase(0f)]
+    [TestCase(0.55f)]
+    [TestCase(1f)]
+    public void MistDensityStaysBetweenThinAndFull(float strength)
+    {
+        float previous = -1f;
+        for (float noise = 0f; noise <= 1f; noise += 0.05f)
+        {
+            float density = FogNoise.Density(noise, strength);
+            Assert.That(density, Is.InRange(1f - strength - 1e-5f, 1f + 1e-5f));
+            Assert.That(density, Is.GreaterThanOrEqualTo(previous), "Thicker noise never thins the mist.");
+            previous = density;
+        }
+        Assert.AreEqual(1f, FogNoise.Density(0.5f, 0f), 1e-5f);
+    }
+
     private static void AssertAscendingInRange(List<float> angles)
     {
         for (int i = 0; i < angles.Count; i++)

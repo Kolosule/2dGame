@@ -26821,7 +26821,10 @@ MonoBehaviour:
   uniformRayCount: 240
   wallPenetration: 0.35
   fogMaterial: {fileID: 2100000, guid: 89f61385a3a223a4fab694c259d6433b, type: 2}
-  fogColor: {r: 0.02, g: 0.03, b: 0.08, a: 0.85}
+  fogColor: {r: 0.24, g: 0.28, b: 0.39, a: 0.75}
+  mistStrength: 0.55
+  mistTileSize: 16
+  mistDrift: {x: 0.35, y: 0.1}
   edgeFeather: 0.6
   rangeFeather: 3
   sortingLayerName: Default

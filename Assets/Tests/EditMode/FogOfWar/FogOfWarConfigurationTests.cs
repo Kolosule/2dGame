@@ -62,12 +62,25 @@ public class FogOfWarConfigurationTests
             float radius = settings.FindProperty("visionRadius").floatValue;
             Assert.That(radius, Is.GreaterThan(0f).And.LessThan(25f),
                 "Vision must stay inside the Area-of-Interest radius so revealed targets are replicated.");
+
+            // The sky is near-black, so a darkening fog is invisible there. The mist must be clearly
+            // lighter than the camera background for fogged space to read as fogged.
+            Color fog = settings.FindProperty("fogColor").colorValue;
+            Camera camera = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+                if ((camera = root.GetComponentInChildren<Camera>(true)) != null) break;
+            Assert.IsNotNull(camera);
+            Assert.Greater(Luminance(fog) - Luminance(camera.backgroundColor), 0.15f);
+            Assert.That(fog.a, Is.InRange(0.5f, 0.95f), "Visible enough to read, thin enough to see terrain.");
+            Assert.Greater(settings.FindProperty("mistStrength").floatValue, 0f);
         }
         finally
         {
             EditorSceneManager.CloseScene(scene, true);
         }
     }
+
+    private static float Luminance(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
 
     private static bool HasAny(GameObject gameObject, string[] typeNames)
     {
