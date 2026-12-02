@@ -31,6 +31,24 @@ public class MusicStateTests
         Assert.AreEqual(snapshot, plan.Snapshot);
     }
 
+    [Test]
+    public void GameplayBeforeMatchSpawns_PlaysGameplayWithoutAmbientOrStinger()
+    {
+        MusicPlan plan = MusicState.Resolve(false, MatchPhase.Warmup, Draw, TeamNone, inGameplayScene: true);
+        Assert.AreEqual(MusicTrackId.GameplayLoop, plan.Bed);
+        Assert.AreEqual(MixerSnapshotId.Default, plan.Snapshot);
+        Assert.AreEqual(AudioCueId.None, plan.Stinger);
+        Assert.IsFalse(plan.Ambient);
+    }
+
+    [Test]
+    public void GameplayPostMatch_StillStopsTheBed()
+    {
+        MusicPlan plan = MusicState.Resolve(true, MatchPhase.PostMatch, Team1, Team1, inGameplayScene: true);
+        Assert.AreEqual(MusicTrackId.None, plan.Bed);
+        Assert.AreEqual(AudioCueId.VictoryStinger, plan.Stinger);
+    }
+
     [TestCase(MatchPhase.Warmup, false)]
     [TestCase(MatchPhase.Countdown, true)]
     [TestCase(MatchPhase.Live, true)]
