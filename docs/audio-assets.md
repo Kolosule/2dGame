@@ -1,6 +1,27 @@
 # Audio asset handoff
 
-This is a small sound-effects library, not playback integration. The repository already has an `Assets/Sound` convention and audio integrity test, so the new files use that location. No gameplay code, scenes, prefabs, mixer assets, or settings UI were changed. No music is included.
+The original handoff below covers a small sound-effects library, not its playback integration. Scene music was subsequently added as described in the next section.
+
+## Scene music
+
+`Assets/Resources/AudioConfig.asset` supplies the existing persistent `AudioManager` and `MusicDirector` with these recordings:
+
+| Music ID | Recording | When |
+|---|---|---|
+| MenuLoop | `Assets/Sound/Music/There and Back Again.wav` | Main menu / no match outside Gameplay |
+| LobbyLoop | `Assets/Sound/Music/Sacred Word.wav` | Warmup and intermission |
+| GameplayLoop | `Assets/Sound/Music/Sacred Word.wav` | Gameplay scene before match spawn, countdown, and live play |
+| SuddenDeathLoop | `Assets/Sound/Music/Sacred Word.wav` | Sudden death |
+
+Music autoplays and loops on 2D sources, with the existing 1.5-second crossfade between recordings. Switching phase IDs that reference Sacred Word does not restart or crossfade the song against itself. Post-match fades the music out; returning to the menu restores There and Back Again. The old scene-local `MenuMusic` source is disabled to avoid duplicate playback.
+
+Both original WAVs are preserved. Unity imports them as streamed Vorbis (quality 0.75), preserving stereo and sample rate, without normalization or preloading. Music is routed through MusicBed -> Music -> Master in `Assets/Sound/GameAudio.mixer`, so the existing Master and Music volume settings apply. Dedicated servers still do not initialize audio.
+
+The supporting sound bank is empty: this change does not assign sound effects, result stingers, or an arena ambience clip. The existing all-cues/all-music integrity checks therefore still report those unrelated missing entries. The supplied music came without license information; see `Assets/Sound/LICENSES.md` before distributing it.
+
+## Original sound-effects handoff
+
+The repository already had an `Assets/Sound` convention and audio integrity test, so the effects use that location. That handoff did not change gameplay code, scenes, prefabs, mixer assets, or settings UI, and did not include music.
 
 ## Verified CC0 assets
 

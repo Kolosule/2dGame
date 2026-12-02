@@ -3,6 +3,7 @@ using Game.Audio.Core;
 using Game.Match.Core;
 using UnityEngine;
 using UnityEngine.Audio;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Drives music and mixer snapshots from match state. Owned by AudioManager, not a MonoBehaviour —
@@ -36,6 +37,7 @@ public class MusicDirector
     private MatchManager lastMatch;
     private MatchPhase lastPhase;
     private bool hadMatch;
+    private bool wasInGameplayScene;
 
     private int lastCountdownSecond = -1;
 
@@ -51,7 +53,8 @@ public class MusicDirector
         ambientSource = CreateSource("AmbientBed", AudioBus.Ambient);
 
         CacheSnapshots();
-        Apply(MusicState.Resolve(hasMatch: false, MatchPhase.Warmup, 0, 0), instant: true);
+        wasInGameplayScene = SceneManager.GetActiveScene().name == "Gameplay";
+        Apply(MusicState.Resolve(hasMatch: false, MatchPhase.Warmup, 0, 0, wasInGameplayScene), instant: true);
     }
 
     private AudioSource CreateSource(string sourceName, AudioBus bus)
@@ -94,20 +97,23 @@ public class MusicDirector
     /// moved.</summary>
     private void PollMatchState()
     {
-        MatchManager live = MatchManager.Instance;
+        MatchManager live = ResolveMatch();
         bool hasMatch = live != null;
+        bool inGameplayScene = SceneManager.GetActiveScene().name == "Gameplay";
 
         bool changed = hasMatch != hadMatch
+                       || inGameplayScene != wasInGameplayScene
                        || live != lastMatch
                        || (hasMatch && live.Phase != lastPhase);
         if (!changed) return;
 
         lastMatch = live;
         hadMatch = hasMatch;
+        wasInGameplayScene = inGameplayScene;
         lastPhase = hasMatch ? live.Phase : MatchPhase.Warmup;
 
         int winner = hasMatch ? live.Winner : MusicState.WinnerDraw;
-        Apply(MusicState.Resolve(hasMatch, lastPhase, winner, ResolveLocalTeamNumber()), instant: false);
+        Apply(MusicState.Resolve(hasMatch, lastPhase, winner, ResolveLocalTeamNumber(), inGameplayScene), instant: false);
     }
 
     /// <summary>The local player's team as a plain number, or 0 when it can't be resolved
@@ -115,13 +121,20 @@ public class MusicDirector
     /// stinger — see MusicState.ResolveStinger.</summary>
     private static int ResolveLocalTeamNumber()
     {
-        NetworkRunner runner = MatchManager.Instance != null ? MatchManager.Instance.Runner : null;
+        MatchManager match = ResolveMatch();
+        NetworkRunner runner = match != null ? match.Runner : null;
         if (runner == null) return MusicState.TeamNone;
         if (!runner.TryGetPlayerObject(runner.LocalPlayer, out NetworkObject localObject)) return MusicState.TeamNone;
         if (localObject == null) return MusicState.TeamNone;
 
         PlayerTeamData teamData = localObject.GetComponent<PlayerTeamData>();
         return teamData != null ? TeamUtil.ToNumber(teamData.Team) : MusicState.TeamNone;
+    }
+
+    private static MatchManager ResolveMatch()
+    {
+        MatchManager match = MatchManager.Instance;
+        return match != null && match.Object != null && match.Object.IsValid ? match : null;
     }
 
     private void Apply(MusicPlan plan, bool instant)
@@ -160,10 +173,12 @@ public class MusicDirector
         currentBed = bed;
 
         AudioSource outgoing = bedSources[activeBed];
+        AudioClip clip = config.GetMusicClip(bed);
+        if (clip != null && outgoing.clip == clip) return;
+
         activeBed = 1 - activeBed;
         AudioSource incoming = bedSources[activeBed];
 
-        AudioClip clip = config.GetMusicClip(bed);
         incoming.clip = clip;
         incoming.volume = 0f;
 
@@ -213,7 +228,7 @@ public class MusicDirector
     /// </summary>
     private void AdvanceCountdownTick()
     {
-        MatchManager match = MatchManager.Instance;
+        MatchManager match = ResolveMatch();
         if (match == null || match.Phase != MatchPhase.Countdown)
         {
             lastCountdownSecond = -1;

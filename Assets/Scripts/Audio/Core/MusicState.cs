@@ -40,10 +40,15 @@ namespace Game.Audio.Core
         public const int TeamNone = 0;
         public const int WinnerDraw = 0;
 
-        public static MusicPlan Resolve(bool hasMatch, MatchPhase phase, int winner, int localTeam)
+        public static MusicPlan Resolve(bool hasMatch, MatchPhase phase, int winner, int localTeam,
+            bool inGameplayScene = false)
         {
             if (!hasMatch)
+            {
+                if (inGameplayScene)
+                    return new MusicPlan(MusicTrackId.GameplayLoop, false, AudioCueId.None, MixerSnapshotId.Default);
                 return new MusicPlan(MusicTrackId.MenuLoop, false, AudioCueId.None, MixerSnapshotId.Menu);
+            }
 
             switch (phase)
             {
