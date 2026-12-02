@@ -16,13 +16,13 @@ MonoBehaviour:
   bank: {fileID: 11400000, guid: b398f88e1bf8b3843afeded6141ad51c, type: 2}
   musicTracks:
   - id: 1
-    clip: {fileID: 8300000, guid: 079a4e71ce069f645822d63c15ec294f, type: 3}
+    clip: {fileID: 8300000, guid: aca0444b7a4007f4dbf04cc0a89f7511, type: 3}
   - id: 2
-    clip: {fileID: 8300000, guid: 7a28df1cdff24d54d88db198a033ef28, type: 3}
+    clip: {fileID: 8300000, guid: 63a80414469111d4abb94143b35798e0, type: 3}
   - id: 3
-    clip: {fileID: 8300000, guid: 7a28df1cdff24d54d88db198a033ef28, type: 3}
+    clip: {fileID: 8300000, guid: 63a80414469111d4abb94143b35798e0, type: 3}
   - id: 4
-    clip: {fileID: 8300000, guid: 7a28df1cdff24d54d88db198a033ef28, type: 3}
+    clip: {fileID: 8300000, guid: 63a80414469111d4abb94143b35798e0, type: 3}
   sfxVoices: 32
   uiVoices: 4
   defaultWorldMaxDistance: 14
