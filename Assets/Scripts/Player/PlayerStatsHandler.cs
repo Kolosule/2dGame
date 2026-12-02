@@ -82,6 +82,7 @@ public class PlayerStatsHandler : NetworkBehaviour
             if (hitboxRoot != null) hitboxRoot.HitboxRootActive = true;
         }
 
+        lastRenderedHealth = CurrentHealth;
         UpdateHealthBar();
     }
 
@@ -264,8 +265,7 @@ public class PlayerStatsHandler : NetworkBehaviour
     {
         if (DedicatedServerPresentation.IsHeadless) return;
 
-        if (HasInputAuthority) Audio.Play2D(AudioCueId.PlayerDeath);
-        else Audio.PlayAt(AudioCueId.PlayerDeath, transform.position);
+        Audio.PlayFor(AudioCueId.PlayerDeath, this, transform.position);
 
         SetBodyAlpha(0.5f);
     }
@@ -329,8 +329,7 @@ public class PlayerStatsHandler : NetworkBehaviour
     {
         if (DedicatedServerPresentation.IsHeadless) return;
 
-        if (HasInputAuthority) Audio.Play2D(AudioCueId.PlayerRespawn);
-        else Audio.PlayAt(AudioCueId.PlayerRespawn, transform.position);
+        Audio.PlayFor(AudioCueId.PlayerRespawn, this, transform.position);
 
         SetBodyAlpha(1f);
     }

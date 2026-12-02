@@ -237,7 +237,7 @@ public class SettingsPanel : MonoBehaviour
             if (suppressCallbacks) return;
             write(value);
             SettingsService.ApplyAudio();
-            // Audible reference while dragging a volume slider. maxConcurrent = 1 and a 40 ms dedupe
+            // Audible reference while dragging a volume slider. maxConcurrent = 1 and an 80 ms dedupe
             // window on the cue asset are what stop a drag (which fires every frame) machine-gunning.
             Audio.PlayUi(AudioCueId.UiSliderTick);
             SetPercentLabel(label, value);

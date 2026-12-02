@@ -120,7 +120,7 @@ public class PlayerCombat : NetworkBehaviour
 
     // Swing state (spec 2.2): the swing is its start tick + latched aim/facing; the phase is
     // derived per tick via SwingPhase.Resolve, so it predicts and resimulates correctly.
-    [Networked, OnChangedRender(nameof(OnAttackStartTickChanged))] private int AttackStartTick { get; set; }
+    [Networked] private int AttackStartTick { get; set; }
     [Networked] private int AttackAim { get; set; }
     [Networked] private NetworkBool AttackFacingRight { get; set; }
     [Networked] private NetworkBool DownAttackCancelled { get; set; }
@@ -285,27 +285,20 @@ public class PlayerCombat : NetworkBehaviour
 
         if (playerAnimator != null)
             playerAnimator.TriggerAttack(AttackAim);
+
+        if (Runner.IsForward)
+        {
+            AudioCueId cue = AttackAim < 0 ? AudioCueId.MeleeSwingHeavy : AudioCueId.MeleeSwing;
+            if (HasInputAuthority) Audio.Play2D(cue);
+            if (HasStateAuthority) RPC_PlayMeleeSwing(cue);
+        }
     }
 
-    /// <summary>
-    /// Fires the swing whoosh on every peer the moment a new swing is latched — including the
-    /// predicting input authority, which is what makes your own melee feel instant. This is a
-    /// DIFFERENT cue from the hit confirm in HitFeedback (which arrives later, only on the
-    /// attacker, only when the swing actually connected), so a landed hit plays two distinct
-    /// sounds and a whiff plays one. There is nothing to reconcile and nothing to suppress.
-    ///
-    /// Adding OnChangedRender to an already-[Networked] property changes nothing on the wire.
-    /// </summary>
-    private void OnAttackStartTickChanged()
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    private void RPC_PlayMeleeSwing(AudioCueId cue)
     {
-        if (DedicatedServerPresentation.IsHeadless) return;
-
-        // Tick 0 is the never-swung default; a pooled or freshly spawned player must not whoosh.
-        if (AttackStartTick <= 0) return;
-
-        AudioCueId cue = AttackAim < 0 ? AudioCueId.MeleeSwingHeavy : AudioCueId.MeleeSwing;
-        if (HasInputAuthority) Audio.Play2D(cue);
-        else Audio.PlayAt(cue, transform.position);
+        if (!HasInputAuthority && Audio.CanHearRemote(this))
+            Audio.PlayAt(cue, transform.position);
     }
 
     /// <summary>Server-only hit detection on every uncancelled Active tick,
@@ -620,6 +613,14 @@ public class PlayerCombat : NetworkBehaviour
                 Projectile p = obj.GetComponent<Projectile>();
                 if (p != null) p.ServerInitialize(aimDirection, launchSpeed, projectileDamage, shooterTeam, projectileScale);
             });
+        if (spawned != null && Runner.IsForward)
+            RPC_PlayProjectileFire(projectileSpawnPoint.position);
+    }
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    private void RPC_PlayProjectileFire(Vector3 position)
+    {
+        Audio.PlayFor(AudioCueId.ProjectileFire, this, position);
     }
 
     /// <summary>

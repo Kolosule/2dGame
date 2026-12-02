@@ -177,6 +177,8 @@ public class TeamScoreManager : NetworkBehaviour
         {
             // Prime both edges at their current tier (0 pre-match) so the first genuine Vanguard
             // tier rise is reported, not consumed as the priming observation.
+            team1VanguardEdge.Reset();
+            team2VanguardEdge.Reset();
             team1VanguardEdge.Observe(VanguardTier(Team.Team1));
             team2VanguardEdge.Observe(VanguardTier(Team.Team2));
         }

@@ -249,13 +249,22 @@ public class NetworkedCoinPickup : NetworkBehaviour
             if (inventory.ServerAddCoin(coinData))
             {
                 IsCollected = true;
-                RPC_OnCoinCollected(transform.position);
+                RPC_OnCoinCollected(inventory.Object.InputAuthority);
                 Runner.Despawn(Object);
                 return; // coin is gone
             }
             // This player's inventory is full (maxCoins cap) — let another overlapping
             // player collect it this tick instead of permanently blocking the coin.
         }
+    }
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    private void RPC_OnCoinCollected(PlayerRef collector)
+    {
+        if (Runner == null || collector == Runner.LocalPlayer || !Audio.CanHearRemote(this)) return;
+        if (!Runner.TryGetPlayerObject(collector, out NetworkObject player) || player == null) return;
+        if (Audio.CanHearRemote(player.GetComponent<NetworkedPlayerInventory>()))
+            Audio.PlayAt(AudioCueId.CoinPickupWorld, transform.position);
     }
 
     /// <summary>Client presentation: remote position follow plus optional coin rotation.</summary>
@@ -278,16 +287,4 @@ public class NetworkedCoinPickup : NetworkBehaviour
         }
     }
 
-    /// <summary>
-    /// RPC to notify all clients that coin was collected.
-    /// Used for visual/audio feedback.
-    /// </summary>
-    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
-    private void RPC_OnCoinCollected(Vector3 playerPosition)
-    {
-        // The WORLD half of a pickup: positional, heard by everyone nearby. The collector's own
-        // confirmation is a separate, flat cue owned by PlayerInventory — two roles, one sound
-        // each, so the collector no longer hears the same clip twice.
-        Audio.PlayAt(AudioCueId.CoinPickupWorld, transform.position);
-    }
 }

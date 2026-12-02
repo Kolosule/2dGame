@@ -92,19 +92,17 @@ public class NetworkedPlayerInventory : NetworkBehaviour
         TotalCoinValue = CalculateTotalValue();
 
 
-        // Notify clients to play sound/effects
+        // Notify the collector to play local feedback.
         RPC_OnCoinAdded();
 
         return true;
     }
     /// <summary>
-    /// RPC to notify all clients that a coin was added (for visual/audio feedback)
+    /// RPC to notify the collector that a coin was added.
     /// </summary>
-    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority)]
     private void RPC_OnCoinAdded()
     {
-        // SELF half of a pickup: flat, on the UI bus, only for the player who collected it.
-        // CoinPickup already plays the positional world cue for everyone, including this player.
         if (HasInputAuthority) Audio.PlayUi(AudioCueId.CoinPickupSelf);
     }
 
@@ -148,8 +146,8 @@ public class NetworkedPlayerInventory : NetworkBehaviour
     [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
     private void RPC_OnCoinsDeposited()
     {
-        // SELF half of a deposit. HomeBase plays the positional world cue for everyone.
         if (HasInputAuthority) Audio.PlayUi(AudioCueId.DepositSelf);
+        else if (Audio.CanHearRemote(this)) Audio.PlayAt(AudioCueId.DepositWorld, transform.position);
     }
 
     /// <summary>

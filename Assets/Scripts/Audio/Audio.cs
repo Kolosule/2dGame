@@ -1,4 +1,5 @@
 using Game.Audio.Core;
+using Fusion;
 using UnityEngine;
 
 /// <summary>
@@ -12,6 +13,40 @@ using UnityEngine;
 /// </summary>
 public static class Audio
 {
+    /// <summary>Plays an owned event locally, or a visible remote event at its world position.</summary>
+    public static void PlayFor(AudioCueId id, NetworkBehaviour source, Vector3 position)
+    {
+        if (DedicatedServerPresentation.IsHeadless || source == null || source.Object == null ||
+            !source.Object.IsValid) return;
+        if (source.HasInputAuthority) Play2D(id);
+        else if (CanHearRemote(source)) PlayAt(id, position);
+    }
+
+    /// <summary>Remote events fail closed until the local viewer and source visibility are known.</summary>
+    public static bool CanHearRemote(NetworkBehaviour source, bool teammatesOnly = false)
+    {
+        if (DedicatedServerPresentation.IsHeadless || source == null || source.Object == null ||
+            !source.Object.IsValid || source.Runner == null) return false;
+        if (!source.Runner.TryGetPlayerObject(source.Runner.LocalPlayer, out NetworkObject viewer) ||
+            viewer == null || !viewer.IsValid) return false;
+
+        FogOfWarTarget target = source.GetComponent<FogOfWarTarget>();
+        if (target == null) return false;
+
+        PlayerBuffs buffs = source.GetComponent<PlayerBuffs>();
+        bool stealthed = buffs != null && buffs.IsStealthed;
+        bool sameTeam = false;
+        if (stealthed || teammatesOnly)
+        {
+            PlayerTeamData theirs = source.GetComponent<PlayerTeamData>();
+            PlayerTeamData ours = viewer.GetComponent<PlayerTeamData>();
+            sameTeam = theirs != null && ours != null && theirs.Team != Team.None &&
+                       ours.Team != Team.None && theirs.Team == ours.Team;
+        }
+        return AudioAudience.CanHearRemote(true, target.HasVisibilityFor(viewer), target.IsHidden,
+                                           stealthed, sameTeam, teammatesOnly);
+    }
+
     /// <summary>World event at a position: attenuated and panned by distance from the camera, and
     /// culled entirely when off-screen. Use for anything another player caused.</summary>
     public static void PlayAt(AudioCueId id, Vector3 worldPosition)

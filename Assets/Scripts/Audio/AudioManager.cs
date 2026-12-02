@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Game.Audio.Core;
 using UnityEngine;
 using UnityEngine.Audio;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// The whole audio runtime. Creates itself before the first scene loads -- there is no scene
@@ -32,6 +33,7 @@ public class AudioManager : MonoBehaviour
     private readonly HashSet<AudioCueId> warnedMissing = new HashSet<AudioCueId>();
 
     private readonly SoundDedupe dedupe = new SoundDedupe();
+    private readonly SoundDedupe uiClipDedupe = new SoundDedupe();
 
     private AudioSource[] sfxSources;
     private VoiceBudget sfxBudget;
@@ -85,13 +87,16 @@ public class AudioManager : MonoBehaviour
         uiSources = BuildPool("UiVoice", cfg.UiVoices);
         uiBudget = new VoiceBudget(cfg.UiVoices);
 
-        // Hand the mixer to the already-shipped settings layer. The four persisted volume sliders
-        // become audible on this line and not before — see SettingsService.Mixer's doc comment.
-        SettingsService.Mixer = cfg.Mixer;
-        SettingsService.ApplyAudio();
-
         music = new MusicDirector();
         music.Initialize(this, config);
+        SceneManager.activeSceneChanged += OnSceneChanged;
+    }
+
+    private void Start()
+    {
+        // AudioMixer.SetFloat is not safe during the before-scene-load bootstrap.
+        SettingsService.Mixer = config.Mixer;
+        SettingsService.ApplyAudio();
     }
 
     private void CacheMixerGroups()
@@ -106,7 +111,11 @@ public class AudioManager : MonoBehaviour
         foreach (AudioBus bus in System.Enum.GetValues(typeof(AudioBus)))
         {
             AudioMixerGroup[] matches = config.Mixer.FindMatchingGroups(bus.ToString());
-            if (matches != null && matches.Length > 0) groups[bus] = matches[0];
+            AudioMixerGroup exact = null;
+            if (matches != null)
+                foreach (AudioMixerGroup match in matches)
+                    if (match != null && match.name == bus.ToString()) { exact = match; break; }
+            if (exact != null) groups[bus] = exact;
             else Debug.LogError($"[Audio] Mixer has no group named '{bus}'. Cues on that bus will be unrouted.");
         }
     }
@@ -175,7 +184,10 @@ public class AudioManager : MonoBehaviour
         cue = null;
         if (bank == null || id == AudioCueId.None) return false;
 
-        if (!bank.TryGet(id, out cue) || !cue.HasClip)
+        if (!bank.TryGet(id, out cue))
+            return false; // Cues without an approved sound are intentionally absent.
+
+        if (!cue.HasClip)
         {
             // Warn once per cue per session: a missing cue in a scrum would otherwise spam the log
             // hard enough to be its own performance problem.
@@ -195,7 +207,7 @@ public class AudioManager : MonoBehaviour
         pan = 0f;
 
         Camera cam = ResolveCamera();
-        if (cam == null) return true;   // no camera yet (boot/menu): play flat rather than swallow
+        if (cam == null) return false;
 
         float max = cue.maxDistance > 0f ? cue.maxDistance : config.DefaultWorldMaxDistance;
 
@@ -227,12 +239,16 @@ public class AudioManager : MonoBehaviour
 
         if (!dedupe.ShouldPlay((int)id, now, cue.dedupeWindow)) return;              // gate 2
 
+        AudioClip clip = NextVariant(id, cue);
+        if (pool == uiSources && !uiClipDedupe.ShouldPlay(clip.GetInstanceID(), now, cue.dedupeWindow))
+            return;
+
         int slot = budget.TryAcquire((int)id, cue.priority, cue.maxConcurrent, now); // gate 3
         if (slot < 0) return;
 
         AudioSource src = pool[slot];
         src.Stop();
-        src.clip = NextVariant(id, cue);
+        src.clip = clip;
         src.outputAudioMixerGroup = ResolveGroup(cue.bus);
         src.volume = cue.volume * attenuation;
         src.pitch = Random.Range(cue.pitchRange.x, cue.pitchRange.y);
@@ -257,9 +273,27 @@ public class AudioManager : MonoBehaviour
     public AudioMixerGroup ResolveGroup(AudioBus bus)
         => groups.TryGetValue(bus, out AudioMixerGroup group) ? group : null;
 
+    private void OnSceneChanged(Scene previous, Scene next)
+    {
+        StopVoices(sfxSources, sfxBudget);
+        StopVoices(uiSources, uiBudget);
+        dedupe.Clear();
+        uiClipDedupe.Clear();
+        listenerCamera = null;
+    }
+
+    private static void StopVoices(AudioSource[] sources, VoiceBudget budget)
+    {
+        if (sources == null || budget == null) return;
+        for (int i = 0; i < sources.Length; i++) sources[i].Stop();
+        budget.ReleaseAll();
+    }
+
     private void OnDestroy()
     {
+        SceneManager.activeSceneChanged -= OnSceneChanged;
         music?.Shutdown();
+        if (SettingsService.Mixer == config?.Mixer) SettingsService.Mixer = null;
         if (Instance == this) Instance = null;
     }
 }

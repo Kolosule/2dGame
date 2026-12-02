@@ -94,6 +94,8 @@ public class PlayerAnimator : NetworkBehaviour
 
     public override void Spawned()
     {
+        sfxPrimed = false;
+        wasDashingForSfx = false;
         movement = GetComponent<PlayerMovement>();
         stats = GetComponent<PlayerStatsHandler>();
         combat = GetComponent<PlayerCombat>();
@@ -243,8 +245,7 @@ public class PlayerAnimator : NetworkBehaviour
     }
 
     /// <summary>
-    /// Jump/land SFX, edge-detected off the resolved pose so every client hears it. Fully null-safe:
-    /// no clips assigned today, so nothing plays until a designer wires them up.
+    /// Jump/land SFX, edge-detected off the resolved pose on each client.
     /// </summary>
     private void HandleSfx(AnimState state)
     {
@@ -280,12 +281,9 @@ public class PlayerAnimator : NetworkBehaviour
         lastRenderedState = state;
     }
 
-    /// <summary>Flat for the player who owns this body, positional for everyone else's copy of
-    /// it. Every peer runs this method for every player object it simulates, so exactly one peer
-    /// takes the flat path per player — there is no way to double-play.</summary>
+    /// <summary>Flat for the owner, or positional when the remote body is visible.</summary>
     private void PlayMovementCue(AudioCueId cue)
     {
-        if (HasInputAuthority) Audio.Play2D(cue);
-        else Audio.PlayAt(cue, transform.position);
+        Audio.PlayFor(cue, this, transform.position);
     }
 }
