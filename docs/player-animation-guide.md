@@ -145,6 +145,13 @@ charge animation.
 ## 4. Common tasks
 
 ### A. Replace a movement clip (e.g. a new Walk animation)
+
+`Player Walk.anim` uses the 12 numbered frames from
+`Assets/Animation/Brents/No Orb Anims/Blue Mist Mage Run Left`, with its existing
+sprite-key timing and looping unchanged. `PlayerMovement` mirrors the player root
+for the opposite direction; the separate Run Right artwork is not used by this clip.
+These textures reuse the matching clothing masks from the original run frames.
+
 1. Import the new `.anim` (or edit the existing one in the Animation window).
 2. Open `Player.controller` in the Animator window.
 3. Click the state (e.g. **Walk**) → in the Inspector set **Motion** to the new clip.
