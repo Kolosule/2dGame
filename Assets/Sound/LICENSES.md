@@ -1,0 +1,21 @@
+# Audio license index
+
+All listed clips are unmodified copies of the named Kenney CC0 1.0 source files. The original bundle notices and full per-file handoff records are in `Assets/Sound/Licenses/` and [`docs/audio-assets.md`](../../docs/audio-assets.md). Attribution is not required; Kenney's notices say credit is optional.
+
+| Audio file | Source pack | License |
+|---|---|---|
+| `back_001.ogg` | Kenney Interface Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `click_001.ogg` | Kenney Interface Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `close_001.ogg` | Kenney Interface Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `confirmation_001.ogg` | Kenney Interface Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `open_001.ogg` | Kenney Interface Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `switch_001.ogg` | Kenney Interface Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `tick_001.ogg` | Kenney Interface Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `handleCoins.ogg` | Kenney RPG Audio | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `knifeSlice.ogg` | Kenney RPG Audio | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `explosionCrunch_000.ogg` | Kenney Sci-Fi Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `forceField_000.ogg` | Kenney Sci-Fi Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `impactMetal_000.ogg` | Kenney Sci-Fi Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laserSmall_000.ogg` | Kenney Sci-Fi Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `impactGeneric_light_000.ogg` | Kenney Impact Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `impactPunch_medium_000.ogg` | Kenney Impact Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
