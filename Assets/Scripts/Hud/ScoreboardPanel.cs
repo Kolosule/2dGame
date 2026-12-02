@@ -193,7 +193,7 @@ public class ScoreboardPanel : MonoBehaviour
     /// Resolves every team's stripe colour once per paint. TeamManager is a runtime singleton that
     /// may not exist yet (or at all, in a stripped test scene), and GetTeamData returns null for an
     /// unconfigured slot -- both fall back to a neutral grey rather than blanking the board.
-    /// Follows FlagDirectionHud.ApplyColor's TeamManager.Instance -> GetTeamData -> teamColor lookup.
+    /// Shares the flag arrows' TeamManager.Instance -> GetTeamData -> teamColor lookup.
     /// </summary>
     private void RefreshTeamColors()
     {

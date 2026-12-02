@@ -1,46 +1,29 @@
 using UnityEngine;
-using UnityEngine.UI;
 
-/// <summary>
-/// Local-only HUD. For each team flag, shows a screen-edge arrow that points toward
-/// the flag, but only while that flag is away from home AND off-screen. Each arrow is
-/// recolored to its flag's owning-team color. Reads replicated flag state from
-/// CTFGameManager.Instance; adds no networking of its own.
-///
-/// Attach to the Screen-Space HUD canvas. Wire one arrow RectTransform+Image per team.
-/// Author arrow sprites pointing RIGHT (+X); rotation 0 = pointing east.
-/// Arrow RectTransforms must be anchored AND pivoted at center (0.5, 0.5).
-/// </summary>
+/// <summary>Local screen-edge indicators for carried and dropped flags. No network state is written.</summary>
+[RequireComponent(typeof(Canvas))]
 public class FlagDirectionHud : MonoBehaviour
 {
     [System.Serializable]
     public class FlagArrow
     {
-        [Tooltip("Arrow UI element. Anchor + pivot must both be center (0.5, 0.5).")]
         public RectTransform arrow;
-
-        [Tooltip("The arrow's Image, recolored to the flag's owning-team color.")]
-        public Image arrowImage;
+        public FlagArrowGraphic graphic;
+        [System.NonSerialized] public bool reportedConfigurationError;
     }
 
-    [Header("Arrows")]
-    [Tooltip("Arrow for the Team1 (Blue) flag.")]
-    [SerializeField] private FlagArrow team1Arrow;
-
-    [Tooltip("Arrow for the Team2 (Red) flag.")]
-    [SerializeField] private FlagArrow team2Arrow;
-
-    [Header("Layout")]
-    [Tooltip("Camera for world->screen. Defaults to Camera.main when left empty.")]
+    [SerializeField] private FlagArrow team1Arrow = new FlagArrow();
+    [SerializeField] private FlagArrow team2Arrow = new FlagArrow();
     [SerializeField] private Camera viewCamera;
-
-    [Tooltip("Pixels the arrow is inset from the screen edge.")]
-    [SerializeField] private float edgeMargin = 60f;
+    [SerializeField, Min(0f)] private float edgeMargin = HudStyle.FlagArrowEdgeMargin;
 
     private RectTransform canvasRect;
+    private Canvas hudCanvas;
+    private bool reportedMissingArrow;
 
     private void Awake()
     {
+        HideArrows();
         if (DedicatedServerPresentation.IsHeadless)
         {
             enabled = false;
@@ -48,74 +31,153 @@ public class FlagDirectionHud : MonoBehaviour
         }
 
         canvasRect = transform as RectTransform;
+        hudCanvas = GetComponent<Canvas>();
+    }
+
+    private void OnDisable() => HideArrows();
+
+    private void LateUpdate()
+    {
+        Camera camera = viewCamera != null ? viewCamera : Camera.main;
+        CTFGameManager manager = CTFGameManager.Instance;
+        if (camera == null || !camera.isActiveAndEnabled || canvasRect == null ||
+            hudCanvas == null || manager == null || TeamManager.Instance == null)
+        {
+            HideArrows();
+            return;
+        }
+
+        Camera uiCamera = hudCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : hudCanvas.worldCamera;
+        Rect screenBounds = camera.pixelRect;
+        Rect safeArea = Screen.safeArea;
+        Rect safeScreenBounds = Rect.MinMaxRect(
+            Mathf.Max(screenBounds.xMin, safeArea.xMin), Mathf.Max(screenBounds.yMin, safeArea.yMin),
+            Mathf.Min(screenBounds.xMax, safeArea.xMax), Mathf.Min(screenBounds.yMax, safeArea.yMax));
+        if (safeScreenBounds.width <= 0f || safeScreenBounds.height <= 0f ||
+            !TryCanvasRect(screenBounds, uiCamera, out Rect viewport) ||
+            !TryCanvasRect(safeScreenBounds, uiCamera, out Rect safeBounds))
+        {
+            HideArrows();
+            return;
+        }
+
+        SetActive(team1Arrow, UpdateArrow(team1Arrow, manager.Team1Flag, camera, uiCamera, viewport, safeBounds));
+        SetActive(team2Arrow, UpdateArrow(team2Arrow, manager.Team2Flag, camera, uiCamera, viewport, safeBounds));
+    }
+
+    private bool TryCanvasRect(Rect screen, Camera uiCamera, out Rect rect)
+    {
+        rect = default;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen.min, uiCamera,
+                out Vector2 min) ||
+            !RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen.max, uiCamera,
+                out Vector2 max))
+            return false;
+
+        rect = Rect.MinMaxRect(
+            Mathf.Max(min.x, canvasRect.rect.xMin), Mathf.Max(min.y, canvasRect.rect.yMin),
+            Mathf.Min(max.x, canvasRect.rect.xMax), Mathf.Min(max.y, canvasRect.rect.yMax));
+        return rect.width > 0f && rect.height > 0f;
+    }
+
+    private bool UpdateArrow(FlagArrow indicator, Flag flag, Camera camera, Camera uiCamera,
+        Rect viewport, Rect safeBounds)
+    {
+        if (indicator == null || indicator.arrow == null || indicator.graphic == null)
+        {
+            ReportConfigurationError(indicator, "Arrow RectTransform and FlagArrowGraphic must be wired.");
+            return false;
+        }
+        if (flag == null || flag.Object == null || !flag.Object.IsValid)
+            return false;
+
+        Flag.FlagState state = flag.State;
+        if (!TryGetTarget(state, flag.Carrier, flag.transform.position, out Vector3 worldTarget))
+            return false;
+        Vector3 screenTarget = camera.WorldToScreenPoint(worldTarget);
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screenTarget, uiCamera,
+                out Vector2 target) ||
+            !TryCalculateLayout(viewport, safeBounds, target, screenTarget.z <= 0f,
+                indicator.arrow.rect.size, edgeMargin, out Vector2 position, out float angle))
+            return false;
+
+        if (!TryApplyColor(indicator, flag.OwningTeamEnum))
+            return false;
+        indicator.arrow.localPosition = new Vector3(position.x, position.y, 0f);
+        indicator.arrow.localRotation = Quaternion.Euler(0f, 0f, angle);
+        return true;
+    }
+
+    private static bool TryGetTarget(Flag.FlagState state, GameObject carrier, Vector3 flagPosition,
+        out Vector3 target)
+    {
+        target = flagPosition;
+        if (state == Flag.FlagState.Dropped) return true;
+        if (state != Flag.FlagState.Carried || carrier == null) return false;
+        // A carried flag includes a decorative height offset; aim at the player itself.
+        target = carrier.transform.position;
+        return true;
+    }
+
+    private bool TryApplyColor(FlagArrow indicator, Team owningTeam)
+    {
+        TeamData data = TeamManager.Instance != null ? TeamManager.Instance.GetTeamData(owningTeam) : null;
+        if (data == null)
+        {
+            ReportConfigurationError(indicator, "Missing TeamData for flag owner " + owningTeam + ".");
+            return false;
+        }
+        indicator.graphic.color = data.teamColor;
+        indicator.reportedConfigurationError = false;
+        return true;
+    }
+
+    private void ReportConfigurationError(FlagArrow indicator, string message)
+    {
+        if (indicator != null && indicator.reportedConfigurationError) return;
+        if (indicator == null && reportedMissingArrow) return;
+        Debug.LogError("[FlagDirectionHud] " + message, this);
+        if (indicator != null) indicator.reportedConfigurationError = true;
+        else reportedMissingArrow = true;
+    }
+
+    private static bool TryCalculateLayout(Rect viewport, Rect safeBounds, Vector2 target, bool behind,
+        Vector2 graphicSize, float margin, out Vector2 position, out float angle)
+    {
+        position = default;
+        angle = 0f;
+        if (!behind && target.x >= viewport.xMin && target.x <= viewport.xMax &&
+            target.y >= viewport.yMin && target.y <= viewport.yMax)
+            return false;
+
+        if (behind) target = 2f * viewport.center - target;
+        Vector2 direction = target - safeBounds.center;
+        if (direction.sqrMagnitude < 0.000001f) direction = Vector2.up;
+        direction.Normalize();
+        angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+
+        // Reserve the rotated graphic's full extents, not just its unrotated width/height.
+        Vector2 extents = new Vector2(
+            Mathf.Abs(direction.x) * graphicSize.x + Mathf.Abs(direction.y) * graphicSize.y,
+            Mathf.Abs(direction.y) * graphicSize.x + Mathf.Abs(direction.x) * graphicSize.y) * 0.5f;
+        Vector2 half = safeBounds.size * 0.5f - extents - Vector2.one * Mathf.Max(0f, margin);
+        if (half.x <= 0f || half.y <= 0f) return false;
+        float distance = Mathf.Min(
+            half.x / Mathf.Max(Mathf.Abs(direction.x), 0.000001f),
+            half.y / Mathf.Max(Mathf.Abs(direction.y), 0.000001f));
+        position = safeBounds.center + direction * distance;
+        return true;
+    }
+
+    private void HideArrows()
+    {
         SetActive(team1Arrow, false);
         SetActive(team2Arrow, false);
     }
 
-    private void LateUpdate()
+    private static void SetActive(FlagArrow indicator, bool active)
     {
-        if (viewCamera == null) viewCamera = Camera.main;
-        if (viewCamera == null || canvasRect == null || CTFGameManager.Instance == null)
-            return;
-
-        UpdateArrow(team1Arrow, CTFGameManager.Instance.Team1Flag);
-        UpdateArrow(team2Arrow, CTFGameManager.Instance.Team2Flag);
-    }
-
-    private void UpdateArrow(FlagArrow a, Flag flag)
-    {
-        if (a == null || a.arrow == null) return;
-
-        // Hide unless there's a valid flag that is out of its base.
-        if (flag == null || flag.Object == null || !flag.Object.IsValid ||
-            flag.State == Flag.FlagState.AtHome)
-        {
-            SetActive(a, false);
-            return;
-        }
-
-        Vector3 vp = viewCamera.WorldToViewportPoint(flag.transform.position);
-        bool behind = vp.z < 0f;
-        bool onScreen = !behind && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f;
-
-        // Flag is visible on screen -> no arrow needed.
-        if (onScreen)
-        {
-            SetActive(a, false);
-            return;
-        }
-
-        SetActive(a, true);
-        ApplyColor(a, flag);
-
-        // Direction from screen center to the flag, in centered viewport space.
-        Vector2 dir = new Vector2(vp.x - 0.5f, vp.y - 0.5f);
-        if (behind) dir = -dir;
-        if (dir.sqrMagnitude < 1e-6f) dir = Vector2.up;
-        dir.Normalize();
-
-        // Clamp onto the inset canvas rectangle (box clamp from center).
-        Vector2 half = canvasRect.rect.size * 0.5f - Vector2.one * edgeMargin;
-        half = Vector2.Max(half, Vector2.zero);
-        float scale = Mathf.Min(
-            half.x / Mathf.Max(Mathf.Abs(dir.x), 1e-6f),
-            half.y / Mathf.Max(Mathf.Abs(dir.y), 1e-6f));
-
-        a.arrow.anchoredPosition = dir * scale;
-        a.arrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
-    }
-
-    private static void ApplyColor(FlagArrow a, Flag flag)
-    {
-        if (a.arrowImage == null || TeamManager.Instance == null) return;
-        TeamData data = TeamManager.Instance.GetTeamData(flag.OwningTeamEnum);
-        if (data != null) a.arrowImage.color = data.teamColor;
-    }
-
-    private static void SetActive(FlagArrow a, bool active)
-    {
-        if (a == null || a.arrow == null) return;
-        if (a.arrow.gameObject.activeSelf != active)
-            a.arrow.gameObject.SetActive(active);
+        if (indicator != null && indicator.arrow != null && indicator.arrow.gameObject.activeSelf != active)
+            indicator.arrow.gameObject.SetActive(active);
     }
 }
