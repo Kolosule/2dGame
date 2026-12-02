@@ -19,8 +19,8 @@ using Game.Buffs.Core;
 ///   centre : countdown; carrier objective hint above the bottom panels
 ///   bottom : left = health + coins, right = abilities + next unlock
 ///
-/// Re-runnable and undo-friendly. All colours and sizes come from HudStyle. Flag edge arrows and
-/// the scoreboard component are kept, not rebuilt from scratch.
+/// Re-runnable and undo-friendly. All colours and sizes come from HudStyle. The scoreboard
+/// component is kept. Flag arrows are rebuilt by FlagArrowHudBuilder.
 /// </summary>
 public static class SimpleHudBuilder
 {
@@ -56,6 +56,7 @@ public static class SimpleHudBuilder
 
         ConfigureScaler(canvas);
         RemoveLegacy(canvas, phaseHud, ctf);
+        FlagArrowHudBuilder.Build(canvas);
 
         var root = Stretch(new GameObject(RootName, typeof(RectTransform)), canvas.transform);
         root.SetAsFirstSibling();

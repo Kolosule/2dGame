@@ -11,8 +11,19 @@ old `Tools ▸ Economy ▸ Build Economy HUD` and `Tools ▸ Match ▸ Build Res
 
 The tool can be re-run and undone. It deletes the previous HUD objects (`HUD`, `ResultsPanel`, and
 anything `MatchPhaseHud`, `CTFGameManager`, `PlayerHud` or `HudToastFeed` pointed at). It then
-builds a fresh layout and wires every reference. It keeps the flag edge arrows and the scoreboard
-component, and finishes by re-running `Tools ▸ Match ▸ Build Scoreboard Panel`.
+builds a fresh layout and wires every reference. It rebuilds the flag edge arrows, keeps the
+scoreboard component, and finishes by re-running `Tools ▸ Match ▸ Build Scoreboard Panel`.
+
+### Flag direction arrows
+
+Run **Tools > HUD > Rebuild Flag Arrows** to rebuild only the two flag indicators, then save.
+The arrows use sprite-independent outlined geometry; their fill comes from the flag owner's
+`TeamData.teamColor`, not the carrier's team. They point at the carrier while carried and at
+the flag while dropped, and hide when the target is on-screen or the flag returns home.
+Both arrows stay inside the camera viewport and screen safe area, including their rotated size.
+Their size, outline, and edge inset are defined in `HudStyle`.
+
+The arrow-only batch entry point is `FlagArrowHudBuilder.BuildGameplaySceneBatch`.
 
 Batchmode (no editor open on this project):
 

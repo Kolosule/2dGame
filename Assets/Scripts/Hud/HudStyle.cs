@@ -29,6 +29,10 @@ public static class HudStyle
     public static readonly Color Danger = new Color(1f, 0.30f, 0.30f);
     public static readonly Color Locked = new Color(1f, 1f, 1f, 0.25f);
 
+    public static readonly Color FlagArrowOutline = new Color(0.02f, 0.025f, 0.04f, 1f);
+    public static readonly Vector2 FlagArrowSize = new Vector2(44f, 32f);
+    public const float FlagArrowEdgeMargin = 24f;
+
     // Font sizes (1920x1080 reference). Kept small so the HUD stays out of the playfield.
     public const int SizeHuge = 72;
     public const int SizeTitle = 40;
