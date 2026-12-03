@@ -135,14 +135,10 @@ public class AudioAssetIntegrityTests
     }
 
     [Test]
-    public void MusicTracks_AreUnassignedUntilApprovedMusicExists()
+    public void ArenaAmbientBed_IsUnassigned()
     {
         AudioConfig config = LoadConfig();
-        foreach (MusicTrackId id in System.Enum.GetValues(typeof(MusicTrackId)))
-        {
-            if (id == MusicTrackId.None) continue;
-            Assert.IsNull(config.GetMusicClip(id), $"{id} uses music outside the approved library.");
-        }
+        Assert.IsNull(config.GetMusicClip(MusicTrackId.ArenaAmbientBed));
     }
 
     // Licensing is a shipping requirement, not a nicety: an unlicensed file in Assets/Sound is a

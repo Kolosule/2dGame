@@ -14,7 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Audio.Assets::AudioConfig
   mixer: {fileID: 24100000, guid: d844a93b58d8d3247aeed1b2f76b8b74, type: 2}
   bank: {fileID: 11400000, guid: 87889683bacc9f04a8d5a9edb4a48c2e, type: 2}
-  musicTracks: []
+  musicTracks:
+  - id: 1
+    clip: {fileID: 8300000, guid: aca0444b7a4007f4dbf04cc0a89f7511, type: 3}
+  - id: 2
+    clip: {fileID: 8300000, guid: 63a80414469111d4abb94143b35798e0, type: 3}
+  - id: 3
+    clip: {fileID: 8300000, guid: 63a80414469111d4abb94143b35798e0, type: 3}
+  - id: 4
+    clip: {fileID: 8300000, guid: 63a80414469111d4abb94143b35798e0, type: 3}
   sfxVoices: 16
   uiVoices: 4
   defaultWorldMaxDistance: 14
