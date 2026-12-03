@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Reflection;
+using NetworkObject = Fusion.NetworkObject;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -77,6 +79,45 @@ public class FogOfWarConfigurationTests
         finally
         {
             EditorSceneManager.CloseScene(scene, true);
+        }
+    }
+
+    [Test]
+    public void AudioVisibilityIsBoundToCurrentViewerAndClearedOnDisable()
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scripts/Player/PlayerPrefab.prefab");
+        GameObject a = Object.Instantiate(prefab);
+        GameObject b = Object.Instantiate(prefab);
+        GameObject targetObject = Object.Instantiate(prefab);
+        try
+        {
+            Component viewerA = a.GetComponent("FogOfWarTarget");
+            Component viewerB = b.GetComponent("FogOfWarTarget");
+            Component target = targetObject.GetComponent("FogOfWarTarget");
+            var type = target.GetType();
+            FieldInfo networkObject = type.GetField("networkObject", BindingFlags.Instance | BindingFlags.NonPublic);
+            networkObject.SetValue(viewerA, a.GetComponent<NetworkObject>());
+            networkObject.SetValue(viewerB, b.GetComponent<NetworkObject>());
+            MethodInfo set = type.GetMethod("SetViewerVisibility");
+            MethodInfo has = type.GetMethod("HasVisibilityFor");
+
+            Assert.IsFalse((bool)has.Invoke(target, new object[] { a.GetComponent<NetworkObject>() }));
+            set.Invoke(target, new object[] { false, viewerA });
+            Assert.IsTrue((bool)has.Invoke(target, new object[] { a.GetComponent<NetworkObject>() }));
+            Assert.IsFalse((bool)has.Invoke(target, new object[] { b.GetComponent<NetworkObject>() }));
+
+            ((Behaviour)target).enabled = false;
+            Assert.IsFalse((bool)has.Invoke(target, new object[] { a.GetComponent<NetworkObject>() }));
+            ((Behaviour)target).enabled = true;
+            set.Invoke(target, new object[] { false, viewerB });
+            Assert.IsFalse((bool)has.Invoke(target, new object[] { a.GetComponent<NetworkObject>() }));
+            Assert.IsTrue((bool)has.Invoke(target, new object[] { b.GetComponent<NetworkObject>() }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(a);
+            Object.DestroyImmediate(b);
+            Object.DestroyImmediate(targetObject);
         }
     }
 

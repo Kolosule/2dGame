@@ -1,0 +1,312 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55c790bd0b9bd264781e8eafb71c4fc1, type: 3}
+  m_Name: SoundBank
+  m_EditorClassIdentifier: Game.Audio.Assets::SoundBank
+  cues:
+  - id: 801
+    variants:
+    - {fileID: 8300000, guid: 1b2e947c51f3421ba7e6028b672b6e17, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 802
+    variants:
+    - {fileID: 8300000, guid: 9bf75622aaf94f2fbebf50381a42b1a0, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 803
+    variants:
+    - {fileID: 8300000, guid: 2837c44ca38f4f879d6bfd43c7c55b89, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 804
+    variants:
+    - {fileID: 8300000, guid: b526869d78c642e1aea64a9fc0c753bc, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 1
+    maxDistance: 14
+  - id: 700
+    variants:
+    - {fileID: 8300000, guid: b526869d78c642e1aea64a9fc0c753bc, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 805
+    variants:
+    - {fileID: 8300000, guid: f277b2288ba64f4596d4700171e3d683, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 806
+    variants:
+    - {fileID: 8300000, guid: d445d324772b4e888d14025ce507c3a9, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 807
+    variants:
+    - {fileID: 8300000, guid: 1ec72b7104c34f9c99c92f0895980cde, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 501
+    variants:
+    - {fileID: 8300000, guid: 1ec72b7104c34f9c99c92f0895980cde, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 702
+    variants:
+    - {fileID: 8300000, guid: 1ec72b7104c34f9c99c92f0895980cde, type: 3}
+    bus: 4
+    positional: 0
+    volume: 0.4
+    pitchRange: {x: 1, y: 1}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 100
+    variants:
+    - {fileID: 8300000, guid: a358a680a1254fa085e8bd1246b74825, type: 3}
+    bus: 0
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 101
+    variants:
+    - {fileID: 8300000, guid: a358a680a1254fa085e8bd1246b74825, type: 3}
+    bus: 0
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 102
+    variants:
+    - {fileID: 8300000, guid: 35d28a8d951e49b98fa28529cbcef786, type: 3}
+    bus: 0
+    positional: 0
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 103
+    variants:
+    - {fileID: 8300000, guid: 35d28a8d951e49b98fa28529cbcef786, type: 3}
+    bus: 0
+    positional: 0
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 104
+    variants:
+    - {fileID: 8300000, guid: 35d28a8d951e49b98fa28529cbcef786, type: 3}
+    bus: 0
+    positional: 0
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 105
+    variants:
+    - {fileID: 8300000, guid: 731f22ee4b674a189a0c9b9e4ebc85fe, type: 3}
+    bus: 0
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 106
+    variants:
+    - {fileID: 8300000, guid: 4a93d8f324e342378f97e47931066d22, type: 3}
+    bus: 0
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 602
+    variants:
+    - {fileID: 8300000, guid: 4a93d8f324e342378f97e47931066d22, type: 3}
+    bus: 2
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 107
+    variants:
+    - {fileID: 8300000, guid: 3cfd697423f54048a84eeb9ba988dd5a, type: 3}
+    bus: 0
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 603
+    variants:
+    - {fileID: 8300000, guid: 3cfd697423f54048a84eeb9ba988dd5a, type: 3}
+    bus: 2
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 201
+    variants:
+    - {fileID: 8300000, guid: de808e215f2b4217b78bab3993c8e77f, type: 3}
+    bus: 1
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 300
+    variants:
+    - {fileID: 8300000, guid: 9e3f078539674cab851ecf505ea7783d, type: 3}
+    bus: 1
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 302
+    variants:
+    - {fileID: 8300000, guid: 9e3f078539674cab851ecf505ea7783d, type: 3}
+    bus: 1
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 301
+    variants:
+    - {fileID: 8300000, guid: 9e3f078539674cab851ecf505ea7783d, type: 3}
+    bus: 1
+    positional: 0
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 303
+    variants:
+    - {fileID: 8300000, guid: 9e3f078539674cab851ecf505ea7783d, type: 3}
+    bus: 1
+    positional: 0
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 502
+    variants:
+    - {fileID: 8300000, guid: 586dc7d6a80c46f49c0b68c69b49034d, type: 3}
+    bus: 1
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14
+  - id: 503
+    variants:
+    - {fileID: 8300000, guid: 586dc7d6a80c46f49c0b68c69b49034d, type: 3}
+    bus: 1
+    positional: 1
+    volume: 0.3
+    pitchRange: {x: 0.96, y: 1.04}
+    priority: 50
+    dedupeWindow: 0.08
+    maxConcurrent: 2
+    maxDistance: 14

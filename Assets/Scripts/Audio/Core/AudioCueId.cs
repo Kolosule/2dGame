@@ -5,9 +5,8 @@ namespace Game.Audio.Core
     /// references these; it never holds an AudioClip. Values are explicit so a reordering of this
     /// file cannot silently remap an authored SoundBank entry.
     ///
-    /// Adding a value here without adding a matching SoundBank entry FAILS the bank-completeness
-    /// EditMode test (see Assets/Tests/EditMode/Audio/SoundBankIntegrityTests.cs) -- that is the
-    /// point: this project's dominant failure mode is an unassigned reference that fails silently.
+    /// Cues without an approved sound remain unassigned and silent; the asset integrity test
+    /// checks the supported mappings and rejects unapproved assigned clips.
     /// </summary>
     public enum AudioCueId
     {

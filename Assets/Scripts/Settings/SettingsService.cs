@@ -16,13 +16,11 @@ using UnityEngine.Rendering;
 public static class SettingsService
 {
     /// <summary>
-    /// Assigned by the audio system when it ships; null until then, which is why the four volume
-    /// sliders currently persist but are inaudible. Not a bug — see the spec's audio section.
+    /// Assigned by the client audio system after loading its mixer.
     /// </summary>
     public static AudioMixer Mixer { get; set; }
 
-    // The exposed-parameter names the future AudioMixer must publish. Fixed by the spec so both
-    // sides agree without either having shipped yet.
+    // Exposed mixer parameter names shared with the audio assets.
     public const string MasterVolumeParam = "MasterVolume";
     public const string MusicVolumeParam = "MusicVolume";
     public const string SfxVolumeParam = "SfxVolume";
@@ -96,9 +94,15 @@ public static class SettingsService
         if (Mixer == null) return;
 
         SettingsStore.EnsureLoaded();
-        Mixer.SetFloat(MasterVolumeParam, VolumeCurve.LinearToDecibels(SettingsStore.MasterVolume));
-        Mixer.SetFloat(MusicVolumeParam, VolumeCurve.LinearToDecibels(SettingsStore.MusicVolume));
-        Mixer.SetFloat(SfxVolumeParam, VolumeCurve.LinearToDecibels(SettingsStore.SfxVolume));
-        Mixer.SetFloat(UiVolumeParam, VolumeCurve.LinearToDecibels(SettingsStore.UiVolume));
+        SetMixerVolume(MasterVolumeParam, SettingsStore.MasterVolume);
+        SetMixerVolume(MusicVolumeParam, SettingsStore.MusicVolume);
+        SetMixerVolume(SfxVolumeParam, SettingsStore.SfxVolume);
+        SetMixerVolume(UiVolumeParam, SettingsStore.UiVolume);
+    }
+
+    private static void SetMixerVolume(string parameter, float volume)
+    {
+        if (!Mixer.SetFloat(parameter, VolumeCurve.LinearToDecibels(volume)))
+            Debug.LogError($"[Audio] Could not set mixer parameter '{parameter}'.");
     }
 }

@@ -80,6 +80,8 @@ public class Enemy : NetworkBehaviour
     /// </summary>
     public override void Spawned()
     {
+        renderedHealthPrimed = false;
+        wasTelegraphing = false;
         // Get components first (needed by both authority and proxies).
         teamComponent = GetComponent<EnemyTeamComponent>();
         rb = GetComponent<Rigidbody2D>();
@@ -152,7 +154,8 @@ public class Enemy : NetworkBehaviour
 
     public override void Despawned(NetworkRunner runner, bool hasState)
     {
-        Audio.PlayAt(AudioCueId.EnemyDeath, transform.position);
+        if (hasState && CurrentHealth <= 0 && Audio.CanHearRemote(this))
+            Audio.PlayAt(AudioCueId.EnemyDeath, transform.position);
 
         // Event-driven count decrement (replaces the spawner's per-enemy polling coroutine).
         // ownerSpawner is set on the server only; Unity's == also guards a destroyed spawner.
@@ -184,7 +187,7 @@ public class Enemy : NetworkBehaviour
         // Hurt is derived from the replicated health rather than from RPC_TakeDamage, which is
         // StateAuthority-targeted and therefore never runs on a client. The primed flag skips the
         // first frame, so a spawning enemy's initial health value is not heard as a hit.
-        if (renderedHealthPrimed && CurrentHealth < lastRenderedHealth)
+        if (renderedHealthPrimed && CurrentHealth < lastRenderedHealth && Audio.CanHearRemote(this))
             Audio.PlayAt(AudioCueId.EnemyHurt, transform.position);
         lastRenderedHealth = CurrentHealth;
         renderedHealthPrimed = true;
@@ -192,7 +195,7 @@ public class Enemy : NetworkBehaviour
         // The telegraph is the counterplay window — if it is inaudible the enemy is unfair, which
         // is why this cue carries priority 100 and is never stolen from the voice pool.
         bool telegraphing = IsTelegraphing;
-        if (telegraphing && !wasTelegraphing)
+        if (telegraphing && !wasTelegraphing && Audio.CanHearRemote(this))
             Audio.PlayAt(AudioCueId.EnemyTelegraph, transform.position);
         wasTelegraphing = telegraphing;
     }
@@ -288,8 +291,6 @@ public class Enemy : NetworkBehaviour
     /// </summary>
     public void AttackPlayer(PlayerStatsHandler player)
     {
-        Audio.PlayAt(AudioCueId.EnemyAttack, transform.position);
-
         // IMPORTANT: Only server should attack
         // Clients will see the attack results through health sync
         if (!HasStateAuthority)

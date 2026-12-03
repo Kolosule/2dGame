@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Game.Audio.Core;
 using UnityEngine;
 using UnityEngine.Audio;
+using UnityEditor;
 
 public class AudioAssetIntegrityTests
 {
@@ -13,6 +14,38 @@ public class AudioAssetIntegrityTests
     private static readonly string[] RequiredExposedParams =
     {
         "MasterVolume", "MusicVolume", "SfxVolume", "UiVolume"
+    };
+
+    private static readonly AudioCueId[] SupportedCues =
+    {
+        AudioCueId.UiClick, AudioCueId.UiBack, AudioCueId.UiToggle, AudioCueId.UiSliderTick,
+        AudioCueId.PanelOpen, AudioCueId.PanelClose, AudioCueId.ToastNotification,
+        AudioCueId.TeamBuffUnlocked, AudioCueId.CountdownTick, AudioCueId.MatchStart,
+        AudioCueId.MeleeSwing, AudioCueId.MeleeSwingHeavy, AudioCueId.HitConfirm,
+        AudioCueId.HitConfirmHeavy, AudioCueId.TookDamage, AudioCueId.ProjectileFire,
+        AudioCueId.ProjectileImpact, AudioCueId.PlayerDeath, AudioCueId.Land,
+        AudioCueId.CoinPickupWorld, AudioCueId.CoinPickupSelf, AudioCueId.DepositWorld,
+        AudioCueId.DepositSelf, AudioCueId.StealthEnter, AudioCueId.StealthExit,
+        AudioCueId.EnemyHurt, AudioCueId.EnemyDeath
+    };
+
+    private static readonly HashSet<string> ApprovedFiles = new HashSet<string>
+    {
+        "Assets/Sound/Effects/Interface Sounds/back_001.ogg",
+        "Assets/Sound/Effects/Interface Sounds/click_001.ogg",
+        "Assets/Sound/Effects/Interface Sounds/close_001.ogg",
+        "Assets/Sound/Effects/Interface Sounds/confirmation_001.ogg",
+        "Assets/Sound/Effects/Interface Sounds/open_001.ogg",
+        "Assets/Sound/Effects/Interface Sounds/switch_001.ogg",
+        "Assets/Sound/Effects/Interface Sounds/tick_001.ogg",
+        "Assets/Sound/Effects/RPG Audio/handleCoins.ogg",
+        "Assets/Sound/Effects/RPG Audio/knifeSlice.ogg",
+        "Assets/Sound/Effects/Sci-Fi Sounds/explosionCrunch_000.ogg",
+        "Assets/Sound/Effects/Sci-Fi Sounds/forceField_000.ogg",
+        "Assets/Sound/Effects/Sci-Fi Sounds/impactMetal_000.ogg",
+        "Assets/Sound/Effects/Sci-Fi Sounds/laserSmall_000.ogg",
+        "Assets/Sound/Effects/Impact Sounds/impactGeneric_light_000.ogg",
+        "Assets/Sound/Effects/Impact Sounds/impactPunch_medium_000.ogg"
     };
 
     private static AudioConfig LoadConfig()
@@ -31,22 +64,37 @@ public class AudioAssetIntegrityTests
     }
 
     [Test]
-    public void EveryCueId_HasABankEntryWithAPlayableClip()
+    public void SupportedCues_HavePlayableApprovedClips()
     {
         SoundBank bank = LoadConfig().Bank;
         var missing = new List<string>();
 
-        foreach (AudioCueId id in System.Enum.GetValues(typeof(AudioCueId)))
+        foreach (AudioCueId id in SupportedCues)
         {
-            if (id == AudioCueId.None) continue;
-
             if (!bank.TryGet(id, out SoundCue cue)) missing.Add($"{id}: no bank entry");
             else if (!cue.HasClip) missing.Add($"{id}: entry has no clip");
         }
 
         Assert.IsEmpty(missing,
-            "Every AudioCueId must resolve to a bank entry with at least one clip:\n"
+            "Supported cues must resolve to a bank entry with at least one clip:\n"
             + string.Join("\n", missing));
+    }
+
+    [Test]
+    public void EveryAssignedClip_IsFromTheApprovedLibrary()
+    {
+        foreach (SoundCue cue in LoadConfig().Bank.Cues)
+        {
+            Assert.IsNotNull(cue);
+            Assert.IsTrue(cue.HasClip, $"{cue.id} has no clip.");
+            foreach (AudioClip clip in cue.variants)
+            {
+                Assert.IsNotNull(clip, $"{cue.id} has a null variant.");
+                string path = AssetDatabase.GetAssetPath(clip);
+                Assert.IsTrue(ApprovedFiles.Contains(path),
+                              $"{cue.id} uses unapproved clip '{path}'.");
+            }
+        }
     }
 
     [Test]
@@ -87,18 +135,10 @@ public class AudioAssetIntegrityTests
     }
 
     [Test]
-    public void EveryMusicTrack_HasAClip()
+    public void ArenaAmbientBed_IsUnassigned()
     {
         AudioConfig config = LoadConfig();
-        var missing = new List<string>();
-
-        foreach (MusicTrackId id in System.Enum.GetValues(typeof(MusicTrackId)))
-        {
-            if (id == MusicTrackId.None) continue;
-            if (config.GetMusicClip(id) == null) missing.Add(id.ToString());
-        }
-
-        Assert.IsEmpty(missing, "Music tracks with no clip assigned: " + string.Join(", ", missing));
+        Assert.IsNull(config.GetMusicClip(MusicTrackId.ArenaAmbientBed));
     }
 
     // Licensing is a shipping requirement, not a nicety: an unlicensed file in Assets/Sound is a

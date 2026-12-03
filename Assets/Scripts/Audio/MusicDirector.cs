@@ -113,7 +113,15 @@ public class MusicDirector
         lastPhase = hasMatch ? live.Phase : MatchPhase.Warmup;
 
         int winner = hasMatch ? live.Winner : MusicState.WinnerDraw;
-        Apply(MusicState.Resolve(hasMatch, lastPhase, winner, ResolveLocalTeamNumber(), inGameplayScene), instant: false);
+        MusicPlan plan = MusicState.Resolve(hasMatch, lastPhase, winner, ResolveLocalTeamNumber(), inGameplayScene);
+        bool initialMatchObservation = hasMatch && live != lastMatchForAudio;
+        lastMatchForAudio = live;
+        if (initialMatchObservation && lastPhase == MatchPhase.Countdown)
+        {
+            float? remaining = live.PhaseTimeRemaining;
+            lastCountdownSecond = remaining.HasValue ? Mathf.CeilToInt(remaining.Value) : -1;
+        }
+        Apply(plan, instant: false, playStinger: !initialMatchObservation);
     }
 
     /// <summary>The local player's team as a plain number, or 0 when it can't be resolved
@@ -131,19 +139,21 @@ public class MusicDirector
         return teamData != null ? TeamUtil.ToNumber(teamData.Team) : MusicState.TeamNone;
     }
 
+    private MatchManager lastMatchForAudio;
+
     private static MatchManager ResolveMatch()
     {
         MatchManager match = MatchManager.Instance;
         return match != null && match.Object != null && match.Object.IsValid ? match : null;
     }
 
-    private void Apply(MusicPlan plan, bool instant)
+    private void Apply(MusicPlan plan, bool instant, bool playStinger = true)
     {
         ApplySnapshot(plan.Snapshot, instant);
         ApplyBed(plan.Bed, instant);
         ApplyAmbient(plan.Ambient);
 
-        if (plan.Stinger != AudioCueId.None) Audio.PlayUi(plan.Stinger);
+        if (playStinger && plan.Stinger != AudioCueId.None) Audio.PlayUi(plan.Stinger);
     }
 
     private void ApplySnapshot(MixerSnapshotId id, bool instant)

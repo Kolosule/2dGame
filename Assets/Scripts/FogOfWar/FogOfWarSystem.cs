@@ -231,12 +231,12 @@ public class FogOfWarSystem : MonoBehaviour
             FogOfWarTarget target = targets[i];
             if (target == viewer)
             {
-                target.SetHidden(false);
+                target.SetViewerVisibility(false, viewer);
                 continue;
             }
             if (!target.IsSpawned)
             {
-                target.SetHidden(true);
+                target.SetViewerVisibility(true, viewer);
                 continue;
             }
 
@@ -245,7 +245,7 @@ public class FogOfWarSystem : MonoBehaviour
             bool inSight = !alwaysVisible &&
                            caster.CanSee(origin, visionRadius, target.Center, target.HalfHeight);
             bool visible = target.EvaluateLatch(alwaysVisible || inSight, now, revealLingerSeconds);
-            target.SetHidden(!visible);
+            target.SetViewerVisibility(!visible, viewer);
         }
     }
 }

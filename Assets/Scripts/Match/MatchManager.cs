@@ -89,7 +89,7 @@ public class MatchManager : NetworkBehaviour
 
         // Late-joiner reconcile: render the current phase immediately (mirrors the old
         // OnGameOverChanged-from-Spawned pattern).
-        OnPhaseChanged();
+        if (!DedicatedServerPresentation.IsHeadless) PhaseChanged?.Invoke();
     }
 
     public override void FixedUpdateNetwork()

@@ -9,7 +9,7 @@ using UnityEngine;
 /// OnEnable and unregisters (and un-hides) in OnDisable. Hiding uses Renderer.forceRenderingOff,
 /// which is independent of the enabled flags and colors written by stealth, death-dim, hit flash
 /// and the coin aura, so those effects keep working and resume when the target is revealed.
-/// Positional audio is intentionally left audible. FogOfWarSystem decides visibility each frame.
+/// FogOfWarSystem decides visibility each frame; positional audio uses the same visibility result.
 /// </summary>
 [DisallowMultipleComponent]
 public class FogOfWarTarget : MonoBehaviour
@@ -32,6 +32,8 @@ public class FogOfWarTarget : MonoBehaviour
 
     public FogTargetKind Kind { get; private set; }
     public bool IsHidden { get; private set; }
+    public bool HasVisibilitySample { get; private set; }
+    private FogOfWarTarget visibilityViewer;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetRegistry() => active.Clear();
@@ -49,12 +51,15 @@ public class FogOfWarTarget : MonoBehaviour
     {
         if (!hasKind || DedicatedServerPresentation.IsHeadless) return;
         latch.Reset();
+        HasVisibilitySample = false;
         if (!active.Contains(this)) active.Add(this);
     }
 
     private void OnDisable()
     {
         active.Remove(this);
+        HasVisibilitySample = false;
+        visibilityViewer = null;
         SetHidden(false);
     }
 
@@ -112,12 +117,25 @@ public class FogOfWarTarget : MonoBehaviour
         }
     }
 
+    public bool HasVisibilityFor(NetworkObject viewer) =>
+        HasVisibilitySample && isActiveAndEnabled && visibilityViewer != null &&
+        visibilityViewer.networkObject == viewer;
+
+    public void SetViewerVisibility(bool hidden, FogOfWarTarget viewer)
+    {
+        HasVisibilitySample = true;
+        visibilityViewer = viewer;
+        SetHidden(hidden);
+    }
+
     /// <summary>Un-hide every registered target (fog disabled or no local viewer).</summary>
     public static void RevealAll()
     {
         for (int i = 0; i < active.Count; i++)
         {
             active[i].SetHidden(false);
+            active[i].HasVisibilitySample = false;
+            active[i].visibilityViewer = null;
             active[i].latch.Reset();
         }
     }

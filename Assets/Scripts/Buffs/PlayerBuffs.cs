@@ -58,13 +58,10 @@ public class PlayerBuffs : NetworkBehaviour
     {
         if (DedicatedServerPresentation.IsHeadless) return;
 
-        // Flat for the stealthed player. For everyone else, a quiet shimmer on a deliberately
-        // SHORT radius (SoundCue.maxDistance on the cue asset, ~0.35x the normal world radius):
-        // opponents standing right next to you get counterplay, but the buff is not announced
-        // across the arena. That radius is the balance lever and lives in the asset, not here.
+        // Only teammates can hear remote transitions; an exit must not reveal a hidden opponent.
         AudioCueId cue = IsStealthed ? AudioCueId.StealthEnter : AudioCueId.StealthExit;
         if (HasInputAuthority) Audio.Play2D(cue);
-        else Audio.PlayAt(cue, transform.position);
+        else if (Audio.CanHearRemote(this, teammatesOnly: true)) Audio.PlayAt(cue, transform.position);
 
         StealthStateChanged?.Invoke();
     }

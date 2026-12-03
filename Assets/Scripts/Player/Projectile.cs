@@ -68,10 +68,6 @@ public class Projectile : NetworkBehaviour
             if (rb != null) rb.linearVelocity = Direction * Speed;
         }
 
-        // Runs on every peer that has this projectile — the shooter hears it flat, everyone else
-        // positional. Pooled reuse re-runs Spawned(), so a recycled projectile still fires a cue.
-        if (HasInputAuthority) Audio.Play2D(AudioCueId.ProjectileFire);
-        else Audio.PlayAt(AudioCueId.ProjectileFire, transform.position);
     }
 
     public override void FixedUpdateNetwork()
@@ -193,7 +189,12 @@ public class Projectile : NetworkBehaviour
     {
         if (DedicatedServerPresentation.IsHeadless) return;
 
-        Audio.PlayAt(AudioCueId.ProjectileImpact, position);
+        if (HasInputAuthority)
+            Audio.Play2D(AudioCueId.ProjectileImpact);
+        else if (Audio.CanHearRemote(this) &&
+                 Runner.TryGetPlayerObject(Object.InputAuthority, out NetworkObject shooter) &&
+                 shooter != null && Audio.CanHearRemote(shooter.GetComponent<PlayerCombat>()))
+            Audio.PlayAt(AudioCueId.ProjectileImpact, position);
 
         if (impactEffect != null)
         {

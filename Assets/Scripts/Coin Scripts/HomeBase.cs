@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Fusion;
-using Game.Audio.Core;
 
 /// <summary>
 /// Networked home base for Photon Fusion.
@@ -246,10 +245,6 @@ public class NetworkedHomeBase : NetworkBehaviour
     private void RPC_OnDeposit(Vector3 playerPosition, int points)
     {
         if (DedicatedServerPresentation.IsHeadless) return;
-
-        // World half of a deposit: positional at the base, heard by everyone nearby. The
-        // depositing player's own chime is a separate flat cue in PlayerInventory.
-        Audio.PlayAt(AudioCueId.DepositWorld, transform.position);
 
         // Spawn deposit effect if assigned
         if (depositEffect != null)
