@@ -234,8 +234,7 @@ MonoBehaviour:
     maxConcurrent: 2
     maxDistance: 14
   - id: 201
-    variants:
-    - {fileID: 8300000, guid: de808e215f2b4217b78bab3993c8e77f, type: 3}
+    variants: []
     bus: 1
     positional: 1
     volume: 0.3

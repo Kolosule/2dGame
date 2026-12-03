@@ -165,9 +165,20 @@ AudioMixerController:
     name: SfxVolume
   - guid: 394364ca09ba5c44fa382b7995f0aa2c
     name: UiVolume
-  m_AudioMixerGroupViews: []
+  m_AudioMixerGroupViews:
+  - guids:
+    - c36d0c7f8f243a642b246dc00304f542
+    - 9a7e35dfbe168fc4fa44e0f887431e16
+    - 79dcef79368c97e4b947c2cf00098895
+    - b421b550572a66648b4fffadbca1f33c
+    - 5100be8aa9976ee4996612992505f90e
+    - 52a22c8cc18dadb4da4de4700af076a9
+    - 76a23fb16407ec84d9915a83d47725b8
+    - 50f99c132d079c4408fd85107958009f
+    - a2b81583590283443b4c1bd6894ba635
+    name: View
   m_CurrentViewIndex: 0
-  m_TargetSnapshot: {fileID: 24500006}
+  m_TargetSnapshot: {fileID: 3153777927266012557}
 --- !u!243 &24300002
 AudioMixerGroupController:
   m_ObjectHideFlags: 0
@@ -213,7 +224,9 @@ AudioMixerSnapshotController:
   m_Name: Default
   m_AudioMixer: {fileID: 24100000}
   m_SnapshotID: 1447d7735b7a9214f8795e57adeb007d
-  m_FloatValues: {}
+  m_FloatValues:
+    47808d033f5d49e478d275841047c52b: -9.732187
+    d083d1dea7714dc4783251928e766327: -30.320118
   m_TransitionOverrides: {}
 --- !u!243 &16890492201360008
 AudioMixerGroupController:
@@ -285,7 +298,8 @@ AudioMixerSnapshotController:
   m_Name: SuddenDeath
   m_AudioMixer: {fileID: 24100000}
   m_SnapshotID: fab793d30127ee742918c88c09587b16
-  m_FloatValues: {}
+  m_FloatValues:
+    d083d1dea7714dc4783251928e766327: -30.32013
   m_TransitionOverrides: {}
 --- !u!244 &5749163863079323026
 AudioMixerEffectController:
