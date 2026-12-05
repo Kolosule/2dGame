@@ -3,8 +3,10 @@ Shader "Game/2D/Player Team Accent"
     Properties
     {
         [PerRendererData] _MainTex ("Sprite", 2D) = "white" {}
-        [PerRendererData] _TeamMask ("Clothing mask", 2D) = "black" {}
-        [PerRendererData] _TeamColor ("Team RGB, recolor weight A", Color) = (0,0,0,0)
+        [PerRendererData] _TeamMask ("Clothing mask (R=robe, G=hood)", 2D) = "black" {}
+        _RobeColor ("Robe color", Color) = (0.6509804, 0.019607844, 0.019607844, 1)
+        _HoodColor ("Hood color", Color) = (0.91764706, 0.5176471, 0.5176471, 1)
+        _RecolorWeight ("Recolor weight", Range(0,1)) = 0
         [PerRendererData] _HitFlash ("White flash", Range(0,1)) = 0
     }
 
@@ -20,7 +22,9 @@ Shader "Game/2D/Player Team Accent"
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
         TEXTURE2D(_TeamMask); SAMPLER(sampler_TeamMask);
         CBUFFER_START(UnityPerMaterial)
-            half4 _TeamColor;
+            half4 _RobeColor;
+            half4 _HoodColor;
+            half _RecolorWeight;
             half _HitFlash;
         CBUFFER_END
 
@@ -51,9 +55,14 @@ Shader "Game/2D/Player Team Accent"
         half4 BodyColor(Varyings i)
         {
             half4 art = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
-            half coverage = SAMPLE_TEXTURE2D(_TeamMask, sampler_TeamMask, i.uv).r * _TeamColor.a;
-            half shade = max(art.r, max(art.g, art.b));
-            art.rgb = lerp(art.rgb, _TeamColor.rgb * shade, coverage);
+            half2 mask = SAMPLE_TEXTURE2D(_TeamMask, sampler_TeamMask, i.uv).rg * _RecolorWeight;
+            // Normalize against the compressed flat-fill linear peaks (#2675E8/#2675E7 and #6891E6)
+            // so flat fills saturate to 1.0 (exact target hex) while anti-aliased borders shade cleanly toward black.
+            half peak = max(art.r, max(art.g, art.b));
+            half robeShade = saturate(peak / 0.795h);
+            half hoodShade = saturate(peak / 0.785h);
+            art.rgb = lerp(art.rgb, _RobeColor.rgb * robeShade, mask.r);
+            art.rgb = lerp(art.rgb, _HoodColor.rgb * hoodShade, mask.g);
             art.rgb = lerp(art.rgb, half3(1,1,1), _HitFlash);
             return art * i.color;
         }
