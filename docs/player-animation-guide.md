@@ -35,14 +35,19 @@ Both are wired in the prefab on the `PlayerAnimator` component (`anim` = body,
 parent: it compensates for body turns so the weapon keeps the facing committed at
 the start of the swing. Leaving `weaponAnim` empty disables the weapon track.
 
-**Team colors:** The body uses the shared `PlayerTeamAccent` material. `PlayerTeamData`
-supplies the replicated team's `TeamData.teamColor` at spawn and when the team changes.
-For new clothing art, attach a linear (sRGB off), same-size secondary texture named
-`_TeamMask` in the Sprite Editor. White marks recolorable fabric; black preserves the
-original face, outline and details. Reuse a mask when frames have identical clothing.
-The outline-only death frames need no mask. The weapon stays on its original material.
-Leave body tint neutral: stealth/death control renderer alpha, and hit feedback uses
-the independent `_HitFlash` shader property.
+**Team colors:** `PlayerTeamData` swaps the body `SpriteRenderer`'s `sharedMaterial`
+between two assets using `Game/2D/Player Team Accent`: `PlayerTeamAccent.mat` (Team 1 /
+Blue, `_RecolorWeight = 0` so the original blue artwork stays unchanged) and
+`PlayerTeamAccentRed.mat` (Team 2 / Red, `_RecolorWeight = 1` with robe `#A60505` and
+inner hood `#EA8484`), refreshed in `Spawned()`, `OnChangedRender`, and a cheap `Render()`
+guard. For new clothing art, attach a linear (sRGB off), same-size secondary texture named
+`_TeamMask` in the Sprite Editor: red channel (`R`) marks outer robe + cowl fabric, green
+channel (`G`) marks the inner hood around the eyes, and black preserves outlines, eyes,
+jewels, and other details. Reuse a mask when frames have identical clothing. The
+outline-only death frames need no mask. The weapon stays on its original material. Leave
+body tint neutral: stealth/death control renderer alpha, and hit feedback uses the
+independent `_HitFlash` shader property (cleared when the flash ends so idle bodies stay
+SRP-batched).
 
 ---
 

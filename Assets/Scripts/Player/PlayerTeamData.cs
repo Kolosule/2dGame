@@ -5,8 +5,9 @@ using Game.Combat.Core;
 
 /// <summary>
 /// The single networked source of truth for a player's team, and the team-driven sprite
-/// colorizing that derives from it. The [Networked] Team replicates to all clients; an OnChanged
-/// render callback (no per-tick polling) refreshes the visual. Authoritative changes happen only
+/// material swap that derives from it. The [Networked] Team replicates to all clients;
+/// Spawned, OnChangedRender, and a cheap Render guard keep the body SpriteRenderer's
+/// sharedMaterial aligned with the replicated team. Authoritative changes happen only
 /// under state authority.
 /// </summary>
 public class PlayerTeamData : NetworkBehaviour
@@ -23,13 +24,23 @@ public class PlayerTeamData : NetworkBehaviour
     [Header("Visual Feedback (Optional)")]
     [SerializeField] private SpriteRenderer spriteRenderer;
     [SerializeField] private bool colorizePlayer = true;
+    [SerializeField] private Material blueTeamMaterial;
+    [SerializeField] private Material redTeamMaterial;
 
-    private static readonly int TeamColorId = Shader.PropertyToID("_TeamColor");
-    private MaterialPropertyBlock bodyProperties;
+    private Material defaultBodyMaterial;
+    private Team appliedVisualTeam;
+    private bool visualApplied;
     private TeamChangeTracker teamChangeTracker;
+
+    private void Awake()
+    {
+        if (spriteRenderer != null)
+            defaultBodyMaterial = spriteRenderer.sharedMaterial;
+    }
 
     public override void Spawned()
     {
+        visualApplied = false;
         ObserveTeamForGameplay();
         OnTeamChangedRender();
     }
@@ -39,6 +50,13 @@ public class PlayerTeamData : NetworkBehaviour
         // Proxies learn later team changes through replication. Observe them here so local Physics2D
         // collision rules never depend on Render/OnChangedRender being called.
         ObserveTeamForGameplay();
+    }
+
+    public override void Render()
+    {
+        if (DedicatedServerPresentation.IsHeadless) return;
+        if (!visualApplied || appliedVisualTeam != Team)
+            ApplyTeamColor();
     }
 
     /// <summary>Server-only: assign this player's team. Rejects None and the AI team.</summary>
@@ -91,23 +109,22 @@ public class PlayerTeamData : NetworkBehaviour
             return;
         }
 
-        // Zero weight shows the original art, including on a reused player with no team yet.
-        Color accent = Color.clear;
-        if (colorizePlayer && Team != Team.None)
+        // Team1 (Blue) and unassigned players keep the original blue artwork via blueTeamMaterial.
+        Material baseMaterial = blueTeamMaterial != null ? blueTeamMaterial : defaultBodyMaterial;
+        Material targetMaterial = baseMaterial;
+        if (colorizePlayer && Team == Team.Team2)
         {
-            TeamData data = TeamManager.Instance != null ? TeamManager.Instance.GetTeamData(Team) : null;
-            if (data != null)
-            {
-                accent = data.teamColor;
-                accent.a = 1f;
-            }
-            else Debug.LogError($"PlayerTeamData could not find TeamData for {Team}.", this);
+            if (redTeamMaterial != null)
+                targetMaterial = redTeamMaterial;
+            else
+                Debug.LogError("PlayerTeamData needs redTeamMaterial assigned for Team2.", this);
         }
 
-        bodyProperties ??= new MaterialPropertyBlock();
-        spriteRenderer.GetPropertyBlock(bodyProperties);
-        bodyProperties.SetColor(TeamColorId, accent);
-        spriteRenderer.SetPropertyBlock(bodyProperties);
+        if (targetMaterial != null && spriteRenderer.sharedMaterial != targetMaterial)
+            spriteRenderer.sharedMaterial = targetMaterial;
+
+        appliedVisualTeam = Team;
+        visualApplied = true;
     }
 
     public bool IsSameTeam(PlayerTeamData other)
