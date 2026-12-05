@@ -28,3 +28,7 @@ MonoBehaviour:
   defaultWorldMaxDistance: 14
   maxPan: 0.7
   musicCrossfadeSeconds: 1.5
+  windStartSpeed: 16
+  windFullSpeed: 40
+  windFadeInSeconds: 0.12
+  windFadeOutSeconds: 0.25

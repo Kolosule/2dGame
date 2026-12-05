@@ -13,6 +13,24 @@ using UnityEngine;
 /// </summary>
 public static class Audio
 {
+    /// <summary>Updates the local player's continuous movement wind on the presentation path.</summary>
+    public static void SetMovementWind(NetworkBehaviour source, float speed)
+    {
+        if (DedicatedServerPresentation.IsHeadless || source == null || source.Object == null ||
+            !source.Object.IsValid || !source.HasInputAuthority) return;
+#if !UNITY_SERVER
+        AudioManager.Instance?.SetMovementWind(source, speed);
+#endif
+    }
+
+    public static void StopMovementWind(NetworkBehaviour source)
+    {
+        if (DedicatedServerPresentation.IsHeadless || source == null) return;
+#if !UNITY_SERVER
+        AudioManager.Instance?.StopMovementWind(source);
+#endif
+    }
+
     /// <summary>Plays an owned event locally, or a visible remote event at its world position.</summary>
     public static void PlayFor(AudioCueId id, NetworkBehaviour source, Vector3 position)
     {
