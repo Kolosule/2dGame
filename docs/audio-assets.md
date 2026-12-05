@@ -60,6 +60,7 @@ The official download endpoints generate temporary archive URLs, so the stable a
 
 ## Candidates and gaps
 
+- `Assets/Sound/Effects/wind_movement.wav` is an original six-second, crossfaded loop generated from seeded filtered noise for this project, without third-party samples. It is not a Kenney asset.
 - The existing `Assets/MetroidvaniaController/Sounds/{Attack,Dash,Hit,JumpLand,JumpUp,Run}.wav` clips are **not approved for this library**. Their Unity metadata identifies an Asset Store package (`Metroidvania Controller`, product ID `166731`, version `1.2`), but no original license or source-redistribution terms were found in the repository. They are left untouched and should not be treated as CC0.
 - The 5-second `thrusterFire_000.ogg` from Kenney Sci-Fi Sounds was screened but not copied into the project or approved as a cue. Its duration is a poor match for the active one-shot dash event; no audition was possible.
 - The selected set has no dedicated short effect for `Jump`, `Dash`, `PlayerRespawn`, enemy telegraph/attack, or distinct flag events. Those remain open rather than reusing uncertain legacy files or claiming an unreviewed fit. No walking/footstep sound was selected because the current player audio call sites do not trigger one.
@@ -85,13 +86,19 @@ Fusion state authority decides gameplay; clients render audio locally:
 
 Scene changes stop pooled one-shots and reset deduplication. Reused network objects re-prime their render state; missing or despawned sources are not inferred from position alone.
 
+### Movement wind
+
+The input-authority player alone drives a dedicated, centered World/SFX loop using the magnitude of the player's actual 2D velocity. The default intensity starts above 16 units/s and reaches its maximum at 40 units/s, including upward and downward movement. `AudioConfig` controls these thresholds and the fade times; the `MovementWind` sound-bank entry controls the maximum volume. The loop fades as speed changes, follows the existing SFX and Master settings, and stops when the player despawns, loses authority, stops rendering or changes scene. It is suppressed while paused and does not run on a dedicated server.
+
+A future opt-in nearby-player variant could derive remote motion from rendered positions, apply the existing camera-relative attenuation and pan, and gate every update through `Audio.CanHearRemote` to avoid revealing hidden or stealthed players. It would also need a bounded remote-loop voice budget and immediate cleanup when visibility is lost. No remote wind is currently played.
+
 ### Manual checks
 
 In an interactive build, audition levels, pitch, attenuation and overlap. With a host and remote client, test melee prediction, projectiles, pickups, deposits, death, stealth and fog boundaries, including late joins, area-of-interest entry, despawns and scene transitions. Repeat with a dedicated server and independently change each client's volume settings. Batch-mode Unity treats the process as a dedicated server and cannot replace these listening and multiplayer checks.
 
 ## Unity import settings
 
-All included files are short Ogg Vorbis one-shots (23 ms–954 ms; 44.1 or 48 kHz). Their `.meta` files use:
+The Kenney effects are short Ogg Vorbis one-shots (23 ms–954 ms; 44.1 or 48 kHz). The generated wind loop is a six-second, 44.1 kHz mono WAV. Their `.meta` files use:
 
 | Setting | Short effects |
 |---|---|

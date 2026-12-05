@@ -26,7 +26,7 @@ public class AudioAssetIntegrityTests
         AudioCueId.ProjectileImpact, AudioCueId.PlayerDeath, AudioCueId.Land,
         AudioCueId.CoinPickupWorld, AudioCueId.CoinPickupSelf, AudioCueId.DepositWorld,
         AudioCueId.DepositSelf, AudioCueId.StealthEnter, AudioCueId.StealthExit,
-        AudioCueId.EnemyHurt, AudioCueId.EnemyDeath
+        AudioCueId.EnemyHurt, AudioCueId.EnemyDeath, AudioCueId.MovementWind
     };
 
     private static readonly HashSet<string> ApprovedFiles = new HashSet<string>
@@ -45,7 +45,8 @@ public class AudioAssetIntegrityTests
         "Assets/Sound/Effects/Sci-Fi Sounds/impactMetal_000.ogg",
         "Assets/Sound/Effects/Sci-Fi Sounds/laserSmall_000.ogg",
         "Assets/Sound/Effects/Impact Sounds/impactGeneric_light_000.ogg",
-        "Assets/Sound/Effects/Impact Sounds/impactPunch_medium_000.ogg"
+        "Assets/Sound/Effects/Impact Sounds/impactPunch_medium_000.ogg",
+        "Assets/Sound/Effects/wind_movement.wav"
     };
 
     private static AudioConfig LoadConfig()
@@ -61,6 +62,18 @@ public class AudioAssetIntegrityTests
         AudioConfig config = LoadConfig();
         Assert.IsNotNull(config.Mixer, "AudioConfig has no AudioMixer assigned.");
         Assert.IsNotNull(config.Bank, "AudioConfig has no SoundBank assigned.");
+    }
+
+    [Test]
+    public void MovementWind_HasAnApprovedWorldBusLoop()
+    {
+        AudioConfig config = LoadConfig();
+        Assert.IsTrue(config.Bank.TryGet(AudioCueId.MovementWind, out SoundCue cue));
+        Assert.IsTrue(cue.HasClip);
+        Assert.AreEqual(AudioBus.World, cue.bus);
+        Assert.IsFalse(cue.positional);
+        Assert.IsTrue(ApprovedFiles.Contains(AssetDatabase.GetAssetPath(cue.variants[0])));
+        Assert.Greater(config.WindFullSpeed, config.WindStartSpeed);
     }
 
     [Test]

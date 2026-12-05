@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Fusion;
 using Game.Audio.Core;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -43,6 +44,12 @@ public class AudioManager : MonoBehaviour
     private Camera listenerCamera;
 
     private MusicDirector music;
+    private AudioSource windSource;
+    private NetworkBehaviour windOwner;
+    private SoundCue windCue;
+    private float windTarget;
+    private float windLevel;
+    private int windUpdatedFrame = -1;
 
     public AudioConfig Config => config;
 
@@ -86,6 +93,18 @@ public class AudioManager : MonoBehaviour
         sfxBudget = new VoiceBudget(cfg.SfxVoices);
         uiSources = BuildPool("UiVoice", cfg.UiVoices);
         uiBudget = new VoiceBudget(cfg.UiVoices);
+
+        windSource = BuildPool("MovementWind", 1)[0];
+        windSource.loop = true;
+        if (Resolve(AudioCueId.MovementWind, out windCue))
+        {
+            windSource.clip = windCue.variants[0];
+            windSource.outputAudioMixerGroup = ResolveGroup(windCue.bus);
+        }
+        else
+        {
+            Debug.LogError("[Audio] MovementWind has no playable SoundBank entry.");
+        }
 
         music = new MusicDirector();
         music.Initialize(this, config);
@@ -143,7 +162,62 @@ public class AudioManager : MonoBehaviour
     {
         ReleaseFinished(sfxSources, sfxBudget);
         ReleaseFinished(uiSources, uiBudget);
+        UpdateWind(Time.unscaledDeltaTime);
         music?.Tick(Time.unscaledDeltaTime);
+    }
+
+    public void SetMovementWind(NetworkBehaviour owner, float speed)
+    {
+        if (owner == null) return;
+        if (windOwner != owner)
+        {
+            ResetWind();
+            windOwner = owner;
+        }
+        windUpdatedFrame = Time.frameCount;
+        windTarget = WindSpeed.Intensity(speed, config.WindStartSpeed, config.WindFullSpeed);
+    }
+
+    public void StopMovementWind(NetworkBehaviour owner)
+    {
+        if (windOwner == owner) ResetWind();
+    }
+
+    private void UpdateWind(float deltaTime)
+    {
+        if (windOwner == null || !windOwner.isActiveAndEnabled || windOwner.Object == null ||
+            !windOwner.Object.IsValid || !windOwner.HasInputAuthority ||
+            Time.frameCount - windUpdatedFrame > 1)
+        {
+            ResetWind();
+            return;
+        }
+
+        float target = Time.timeScale > 0f ? windTarget : 0f;
+        float fade = target > windLevel ? config.WindFadeInSeconds : config.WindFadeOutSeconds;
+        windLevel = WindSpeed.Smooth(windLevel, target, deltaTime, fade);
+        if (windLevel <= 0f)
+        {
+            windSource.Stop();
+            return;
+        }
+
+        if (windCue == null) return;
+        windSource.volume = windCue.volume * windLevel;
+        if (!windSource.isPlaying) windSource.Play();
+    }
+
+    private void ResetWind()
+    {
+        windOwner = null;
+        windTarget = 0f;
+        windLevel = 0f;
+        windUpdatedFrame = -1;
+        if (windSource != null)
+        {
+            windSource.Stop();
+            windSource.volume = 0f;
+        }
     }
 
     private static void ReleaseFinished(AudioSource[] pool, VoiceBudget budget)
@@ -275,6 +349,7 @@ public class AudioManager : MonoBehaviour
 
     private void OnSceneChanged(Scene previous, Scene next)
     {
+        ResetWind();
         StopVoices(sfxSources, sfxBudget);
         StopVoices(uiSources, uiBudget);
         dedupe.Clear();
@@ -291,6 +366,7 @@ public class AudioManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        ResetWind();
         SceneManager.activeSceneChanged -= OnSceneChanged;
         music?.Shutdown();
         if (SettingsService.Mixer == config?.Mixer) SettingsService.Mixer = null;
