@@ -319,9 +319,9 @@ MonoBehaviour:
   sideAttackPoint: {fileID: 8846297479289465317}
   upAttackPoint: {fileID: 3389257580738603586}
   downAttackPoint: {fileID: 598472603001116420}
-  sideAttackArea: {x: 2, y: 3}
-  upAttackArea: {x: 3, y: 2}
-  downAttackArea: {x: 3, y: 2}
+  sideAttackArea: {x: 2, y: 2}
+  upAttackArea: {x: 1, y: 2}
+  downAttackArea: {x: 1, y: 2}
   downAttackSpikeSpeed: 20
   projectilePrefab: {fileID: -5213064401592941734, guid: 0493ec13f599f9842be9fd7309303029, type: 3}
   projectileSpawnPoint: {fileID: 8846297479289465317}
