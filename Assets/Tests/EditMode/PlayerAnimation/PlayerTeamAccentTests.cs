@@ -150,10 +150,37 @@ public class PlayerTeamAccentTests
         Assert.IsTrue(clip.isLooping);
     }
 
+    [Test]
+    public void DashHoldsMatchingNoOrbFrameWithExistingTiming()
+    {
+        var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(
+            "Assets/MetroidvaniaController/Animation/Player/Dash.anim");
+        EditorCurveBinding binding = AnimationUtility.GetObjectReferenceCurveBindings(clip).Single();
+        Assert.AreEqual(typeof(SpriteRenderer), binding.type);
+        Assert.AreEqual("m_Sprite", binding.propertyName);
+        Assert.AreEqual(string.Empty, binding.path);
+        ObjectReferenceKeyframe[] frames = AnimationUtility.GetObjectReferenceCurve(clip, binding);
+        Sprite expected = AssetDatabase.LoadAllAssetsAtPath(
+            "Assets/Animation/Brents/No Orb Anims/Blue Mist Mage Run Left/" +
+            "Run (Left) (12 Frames)_0007.png").OfType<Sprite>().Single();
+        float[] times = { 0f, 5f / 60f, 10f / 60f };
+        Assert.AreEqual(times.Length, frames.Length);
+        for (int i = 0; i < frames.Length; i++)
+        {
+            Assert.AreSame(expected, frames[i].value);
+            Assert.AreEqual(times[i], frames[i].time, 0.00001f);
+        }
+        Assert.AreEqual(60f, clip.frameRate);
+        Assert.AreEqual(11f / 60f, clip.length, 0.00001f);
+        Assert.IsFalse(clip.isLooping);
+    }
+
     [TestCase("Player_Idle", 1f)]
     [TestCase("Player Walk", 1f)]
     [TestCase("Player Walk", -1f)]
     [TestCase("Player Jump", 1f)]
+    [TestCase("Dash", 1f)]
+    [TestCase("Dash", -1f)]
     public void TeamMaterialsKeepBlueOriginalAndRenderExactRedRobeAndHood(string pose, float facing)
     {
         if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
@@ -170,7 +197,10 @@ public class PlayerTeamAccentTests
             preview.AddSingleGO(body.gameObject);
             body.transform.localScale = new Vector3(facing, 1f, 1f);
             body.sprite = source.sprite;
-            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>($"Assets/Animation/{pose}.anim");
+            string clipPath = pose == "Dash"
+                ? "Assets/MetroidvaniaController/Animation/Player/Dash.anim"
+                : $"Assets/Animation/{pose}.anim";
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
 
             Color32[] Draw(Material material)
             {
