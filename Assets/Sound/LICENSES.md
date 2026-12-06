@@ -1,6 +1,6 @@
 # Audio license index
 
-The sound effects below are unmodified copies of the named Kenney CC0 1.0 source files. The original bundle notices and full per-file handoff records are in `Assets/Sound/Licenses/` and [`docs/audio-assets.md`](../../docs/audio-assets.md). Attribution is not required for those effects; Kenney's notices say credit is optional.
+The Kenney sound effects below are unmodified copies of the named CC0 1.0 source files. The original bundle notices and full per-file handoff records are in `Assets/Sound/Licenses/` and [`docs/audio-assets.md`](../../docs/audio-assets.md). Attribution is not required for those effects; Kenney's notices say credit is optional.
 
 | Audio file | Source pack | License |
 |---|---|---|
@@ -19,6 +19,7 @@ The sound effects below are unmodified copies of the named Kenney CC0 1.0 source
 | `laserSmall_000.ogg` | Kenney Sci-Fi Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `impactGeneric_light_000.ogg` | Kenney Impact Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `impactPunch_medium_000.ogg` | Kenney Impact Sounds | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `wind_movement.wav` | Original procedurally generated filtered noise for this project; no third-party samples | Project-generated asset |
 
 ## User-supplied music
 

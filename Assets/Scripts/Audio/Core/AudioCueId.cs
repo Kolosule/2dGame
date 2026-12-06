@@ -29,6 +29,7 @@ namespace Game.Audio.Core
         LandHeavy = 202,
         Dash = 203,
         WallOrLedgeScuff = 204,
+        MovementWind = 205,
 
         // --- Coins and economy ---
         CoinPickupWorld = 300,

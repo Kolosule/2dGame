@@ -42,6 +42,14 @@ public class AudioConfig : ScriptableObject
     [Header("Music")]
     [SerializeField] private float musicCrossfadeSeconds = 1.5f;
 
+    [Header("Movement wind")]
+    [Tooltip("Movement speed above which the local player starts hearing wind.")]
+    [SerializeField] private float windStartSpeed = 16f;
+    [Tooltip("Movement speed at which the wind reaches its maximum level.")]
+    [SerializeField] private float windFullSpeed = 40f;
+    [SerializeField] private float windFadeInSeconds = 0.12f;
+    [SerializeField] private float windFadeOutSeconds = 0.25f;
+
     public AudioMixer Mixer => mixer;
     public SoundBank Bank => bank;
     public int SfxVoices => Mathf.Max(1, sfxVoices);
@@ -49,6 +57,10 @@ public class AudioConfig : ScriptableObject
     public float DefaultWorldMaxDistance => Mathf.Max(0.01f, defaultWorldMaxDistance);
     public float MaxPan => maxPan;
     public float MusicCrossfadeSeconds => Mathf.Max(0f, musicCrossfadeSeconds);
+    public float WindStartSpeed => Mathf.Max(0f, windStartSpeed);
+    public float WindFullSpeed => Mathf.Max(WindStartSpeed + 0.01f, windFullSpeed);
+    public float WindFadeInSeconds => Mathf.Max(0f, windFadeInSeconds);
+    public float WindFadeOutSeconds => Mathf.Max(0f, windFadeOutSeconds);
 
     public AudioClip GetMusicClip(MusicTrackId id)
     {

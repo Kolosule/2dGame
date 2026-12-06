@@ -30,6 +30,7 @@ public class PlayerMovement : NetworkBehaviour
     private Rigidbody2D rb;
     private PlayerStatModifiers mods;
     private PlayerCombat combat;
+    private PlayerStatsHandler health;
     private float baseGravity = 5f;
 
     // Networked simulation state
@@ -51,6 +52,7 @@ public class PlayerMovement : NetworkBehaviour
         rb = GetComponent<Rigidbody2D>();
         mods = GetComponent<PlayerStatModifiers>();
         combat = GetComponent<PlayerCombat>();
+        health = GetComponent<PlayerStatsHandler>();
         if (rb != null) baseGravity = rb.gravityScale;
 
         if (HasStateAuthority)
@@ -264,6 +266,9 @@ public class PlayerMovement : NetworkBehaviour
     public override void Render()
     {
         if (DedicatedServerPresentation.IsHeadless) return;
+        if (HasInputAuthority)
+            Audio.SetMovementWind(this, rb != null && (health == null || !health.IsDead)
+                ? rb.linearVelocity.magnitude : 0f);
         if (rb == null) return;
         ApplyFacing();
 
@@ -272,6 +277,11 @@ public class PlayerMovement : NetworkBehaviour
 
         if (dashCooldownBar != null && HasInputAuthority)
             dashCooldownBar.fillAmount = GetDashCooldownPercent();
+    }
+
+    public override void Despawned(NetworkRunner runner, bool hasState)
+    {
+        Audio.StopMovementWind(this);
     }
 
     // ---- Public accessors (used by other scripts) ----
