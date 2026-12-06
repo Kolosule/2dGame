@@ -465,6 +465,8 @@ MonoBehaviour:
   _Team: 0
   spriteRenderer: {fileID: 5315627363694764139}
   colorizePlayer: 1
+  blueTeamMaterial: {fileID: 2100000, guid: 6fe7406e5fec43c38bafcc85ab21b8db, type: 2}
+  redTeamMaterial: {fileID: 2100000, guid: e4b7a2c91f6e40d89a3b5c7d2e8f1a04, type: 2}
 --- !u!114 &1952719817621573329
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -72,8 +72,14 @@ public class HitFlash : MonoBehaviour
             return;
         }
 
-        // The player material flashes after recoloring, without touching team RGB or stealth/death alpha.
-        spriteRenderer.GetPropertyBlock(flashProperties);
+        // The player material flashes after recoloring, without touching team materials or stealth/death alpha.
+        if (intensity <= 0f)
+        {
+            spriteRenderer.SetPropertyBlock(null);
+            return;
+        }
+
+        flashProperties.Clear();
         flashProperties.SetFloat(HitFlashId, intensity);
         spriteRenderer.SetPropertyBlock(flashProperties);
     }

@@ -23,6 +23,10 @@ Material:
     serializedVersion: 3
     m_TexEnvs: []
     m_Ints: []
-    m_Floats: []
-    m_Colors: []
+    m_Floats:
+    - _HitFlash: 0
+    - _RecolorWeight: 0
+    m_Colors:
+    - _HoodColor: {r: 0.91764706, g: 0.5176471, b: 0.5176471, a: 1}
+    - _RobeColor: {r: 0.6509804, g: 0.019607844, b: 0.019607844, a: 1}
   m_BuildTextureStacks: []
