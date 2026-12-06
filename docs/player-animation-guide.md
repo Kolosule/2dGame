@@ -157,6 +157,10 @@ sprite-key timing and looping unchanged. `PlayerMovement` mirrors the player roo
 for the opposite direction; the separate Run Right artwork is not used by this clip.
 These textures reuse the matching clothing masks from the original run frames.
 
+`Assets/MetroidvaniaController/Animation/Player/Dash.anim` holds frame `_0007`
+from the same No Orb Run Left set across its three existing sprite keys. Its
+non-looping timing, directional mirroring, and team-color mask are preserved.
+
 1. Import the new `.anim` (or edit the existing one in the Animation window).
 2. Open `Player.controller` in the Animator window.
 3. Click the state (e.g. **Walk**) → in the Inspector set **Motion** to the new clip.
