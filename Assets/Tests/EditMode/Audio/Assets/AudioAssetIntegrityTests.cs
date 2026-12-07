@@ -147,6 +147,87 @@ public class AudioAssetIntegrityTests
                 $"Mixer has no snapshot named '{id}'.");
     }
 
+    // The same music clip plays across Warmup (Menu snapshot) and Live (Default snapshot) without
+    // restarting, so any MusicBed level difference between snapshots is heard as a jump mid-song.
+    // AudioMixerSnapshot exposes no values to script, so read the serialized asset directly.
+    [Test]
+    public void EverySnapshot_SetsTheSameMusicBedLevel_AndNoPlayerVolume()
+    {
+        AudioMixer mixer = LoadConfig().Mixer;
+        string[] lines = File.ReadAllLines(AssetDatabase.GetAssetPath(mixer));
+
+        var exposed = new Dictionary<string, string>();
+        string musicBedGuid = null;
+        var snapshotValues = new Dictionary<string, Dictionary<string, string>>();
+
+        string currentName = null;
+        bool inGroup = false, inSnapshot = false, inFloatValues = false, inExposed = false;
+        string pendingExposedGuid = null;
+
+        foreach (string raw in lines)
+        {
+            string line = raw.TrimEnd();
+            if (line.StartsWith("--- "))
+            {
+                inGroup = inSnapshot = inFloatValues = inExposed = false;
+                currentName = null;
+                continue;
+            }
+            if (line == "AudioMixerGroupController:") { inGroup = true; continue; }
+            if (line == "AudioMixerSnapshotController:") { inSnapshot = true; continue; }
+
+            string trimmed = line.Trim();
+            if (trimmed.StartsWith("m_Name: ")) currentName = trimmed.Substring("m_Name: ".Length);
+
+            if (inGroup && currentName == "MusicBed" && trimmed.StartsWith("m_Volume: "))
+                musicBedGuid = trimmed.Substring("m_Volume: ".Length);
+
+            if (trimmed == "m_ExposedParameters:") { inExposed = true; continue; }
+            if (inExposed)
+            {
+                if (trimmed.StartsWith("- guid: ")) { pendingExposedGuid = trimmed.Substring(8); continue; }
+                if (trimmed.StartsWith("name: ") && pendingExposedGuid != null)
+                {
+                    exposed[pendingExposedGuid] = trimmed.Substring(6);
+                    pendingExposedGuid = null;
+                    continue;
+                }
+                inExposed = false;
+            }
+
+            if (inSnapshot && trimmed.StartsWith("m_FloatValues:"))
+            {
+                snapshotValues[currentName] = new Dictionary<string, string>();
+                inFloatValues = !trimmed.EndsWith("{}");
+                continue;
+            }
+            if (inFloatValues)
+            {
+                if (!line.StartsWith("    ")) { inFloatValues = false; continue; }
+                int colon = trimmed.IndexOf(':');
+                snapshotValues[currentName][trimmed.Substring(0, colon)] = trimmed.Substring(colon + 1).Trim();
+            }
+        }
+
+        Assert.IsNotNull(musicBedGuid, "Mixer has no MusicBed group.");
+        foreach (MixerSnapshotId id in System.Enum.GetValues(typeof(MixerSnapshotId)))
+            Assert.IsTrue(snapshotValues.ContainsKey(id.ToString()), $"Snapshot '{id}' not found in the mixer asset.");
+
+        string expected = null;
+        foreach (KeyValuePair<string, Dictionary<string, string>> snapshot in snapshotValues)
+        {
+            Assert.IsTrue(snapshot.Value.TryGetValue(musicBedGuid, out string level),
+                $"Snapshot '{snapshot.Key}' leaves MusicBed at its 0 dB default; music will jump in volume " +
+                "when transitioning to or from it.");
+            expected = expected ?? level;
+            Assert.AreEqual(expected, level, $"Snapshot '{snapshot.Key}' sets a different MusicBed level.");
+
+            foreach (string guid in snapshot.Value.Keys)
+                if (exposed.TryGetValue(guid, out string param))
+                    Assert.Fail($"Snapshot '{snapshot.Key}' sets player-owned '{param}'.");
+        }
+    }
+
     [Test]
     public void ArenaAmbientBed_IsUnassigned()
     {
