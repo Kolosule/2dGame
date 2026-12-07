@@ -136,7 +136,8 @@ AudioMixerSnapshotController:
   m_Name: Stinger
   m_AudioMixer: {fileID: 24100000}
   m_SnapshotID: 966d5abf5ab62724ebedd491d219b717
-  m_FloatValues: {}
+  m_FloatValues:
+    d083d1dea7714dc4783251928e766327: -30.320118
   m_TransitionOverrides: {}
 --- !u!241 &24100000
 AudioMixerController:
@@ -225,7 +226,6 @@ AudioMixerSnapshotController:
   m_AudioMixer: {fileID: 24100000}
   m_SnapshotID: 1447d7735b7a9214f8795e57adeb007d
   m_FloatValues:
-    47808d033f5d49e478d275841047c52b: -9.732187
     d083d1dea7714dc4783251928e766327: -30.320118
   m_TransitionOverrides: {}
 --- !u!243 &16890492201360008
@@ -299,7 +299,7 @@ AudioMixerSnapshotController:
   m_AudioMixer: {fileID: 24100000}
   m_SnapshotID: fab793d30127ee742918c88c09587b16
   m_FloatValues:
-    d083d1dea7714dc4783251928e766327: -30.32013
+    d083d1dea7714dc4783251928e766327: -30.320118
   m_TransitionOverrides: {}
 --- !u!244 &5749163863079323026
 AudioMixerEffectController:
@@ -391,5 +391,6 @@ AudioMixerSnapshotController:
   m_Name: Menu
   m_AudioMixer: {fileID: 24100000}
   m_SnapshotID: 7bba8bb68cd2c9646936474f467929df
-  m_FloatValues: {}
+  m_FloatValues:
+    d083d1dea7714dc4783251928e766327: -30.320118
   m_TransitionOverrides: {}
