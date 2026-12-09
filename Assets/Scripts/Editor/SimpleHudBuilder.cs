@@ -10,13 +10,13 @@ using Game.Buffs.Core;
 /// One-click builder for the simple in-match HUD. Removes the legacy HUD objects from the open
 /// scene's HUD canvas, builds a fresh labelled layout, and wires every display's serialized
 /// references (PlayerHud, TeamScoreDisplay, MatchPhaseHud, HealthSegmentDisplay, CoinDisplay,
-/// BuffIconDisplay x4, FlagStatusDisplay, NextUpgradeDisplay, HudToastFeed, and
+/// BuffIconDisplay x4, FlagStatusDisplay, NextUpgradeDisplay, RespawnCountdownDisplay, HudToastFeed, and
 /// CTFGameManager.notificationText). Finishes by rebuilding the Tab scoreboard.
 ///
 /// Layout (1920x1080 reference):
-///   top    : [BLUE n | clock | n RED], objective caption, flag status, Vanguard line,
+///   top    : [BLUE n | clock | n RED], flag status, Vanguard line,
 ///            Sudden Death banner, match message, unlock toast
-///   centre : countdown; carrier objective hint above the bottom panels
+///   centre : countdown; respawn countdown while dead; carrier objective hint above the bottom panels
 ///   bottom : left = health + coins, right = abilities + next unlock
 ///
 /// Re-runnable and undo-friendly. All colours and sizes come from HudStyle. The scoreboard
@@ -72,6 +72,7 @@ public static class SimpleHudBuilder
             out TextMeshProUGUI countdownNumber);
         var status = BuildStatusPanel(root, out CoinDisplay coins);
         var abilities = BuildAbilitiesPanel(root, toast, out NextUpgradeDisplay nextUpgrade);
+        RespawnCountdownDisplay respawn = BuildRespawnCountdown(root);
         Undo.RegisterCreatedObjectUndo(root.gameObject, UndoLabel);
 
         var results = BuildResults(canvas.transform, out TextMeshProUGUI winner, out TextMeshProUGUI finalScore,
@@ -79,7 +80,7 @@ public static class SimpleHudBuilder
         Undo.RegisterCreatedObjectUndo(results, UndoLabel);
 
         // PlayerHud binds each display to the local player once it exists.
-        var displays = new List<MonoBehaviour> { scores, status, coins, flags, nextUpgrade };
+        var displays = new List<MonoBehaviour> { scores, status, coins, flags, nextUpgrade, respawn };
         displays.AddRange(abilities);
         var hudSo = new SerializedObject(playerHud);
         SetArray(hudSo.FindProperty("displays"), displays);
@@ -224,10 +225,6 @@ public static class SimpleHudBuilder
         var team2 = Label("Team2Score", bar, "0  RED", HudStyle.SizeLarge, HudStyle.Team2,
             TextAlignmentOptions.MidlineLeft, true, Center, new Vector2(124f, 0f), new Vector2(130f, 40f));
 
-        // The score is coins deposited, but a capture decides the match: say so, always.
-        Label("ObjectiveCaption", root, "FIRST CAPTURE WINS", HudStyle.SizeTiny, HudStyle.TextDim,
-            TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -50f), new Vector2(300f, 16f));
-
         var vanguard = Label("VanguardLine", root, "VANGUARD LOCKED", HudStyle.SizeTiny, HudStyle.TextDim,
             TextAlignmentOptions.Midline, false, Top, new Vector2(0f, -88f), new Vector2(500f, 16f));
 
@@ -314,6 +311,32 @@ public static class SimpleHudBuilder
             TextAlignmentOptions.Midline, true, Center, new Vector2(0f, -14f), new Vector2(400f, 84f));
         rect.gameObject.SetActive(false);
         countdownRoot = rect.gameObject;
+    }
+
+    /// <summary>
+    /// Death-screen countdown. The display lives on an always-active holder and toggles the inner
+    /// panel, so hiding the panel never stops the display's own LateUpdate.
+    /// </summary>
+    private static RespawnCountdownDisplay BuildRespawnCountdown(RectTransform root)
+    {
+        var holder = Rect("RespawnCountdown", root, Center, new Vector2(0f, 60f), new Vector2(460f, 150f));
+        var panel = Panel("RespawnPanel", holder, Center, Vector2.zero, new Vector2(460f, 150f));
+        Label("RespawnLabel", panel, "RESPAWNING IN", HudStyle.SizeBody, HudStyle.TextDim,
+            TextAlignmentOptions.Midline, true, Top, new Vector2(0f, -12f), new Vector2(440f, 26f));
+        var number = Label("RespawnNumber", panel, "8", HudStyle.SizeHuge, HudStyle.Text,
+            TextAlignmentOptions.Midline, true, Center, new Vector2(0f, 2f), new Vector2(440f, 80f));
+        var breakdown = Label("RespawnBreakdown", panel, "12.0s base - 3.8s life bonus", HudStyle.SizeSmall,
+            HudStyle.Accent, TextAlignmentOptions.Midline, false, Bottom, new Vector2(0f, 12f),
+            new Vector2(440f, 22f));
+        panel.gameObject.SetActive(false);
+
+        var display = holder.gameObject.AddComponent<RespawnCountdownDisplay>();
+        var so = new SerializedObject(display);
+        so.FindProperty("root").objectReferenceValue = panel.gameObject;
+        so.FindProperty("countdownText").objectReferenceValue = number;
+        so.FindProperty("breakdownText").objectReferenceValue = breakdown;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return display;
     }
 
     private static HealthSegmentDisplay BuildStatusPanel(RectTransform root, out CoinDisplay coins)

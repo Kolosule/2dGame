@@ -4,6 +4,7 @@ using Fusion.Addons.Physics;
 using UnityEngine;
 using Game.Audio.Core;
 using Game.Combat.Core;
+using Game.Match.Core;
 
 /// <summary>
 /// Handles player health, damage, and death/respawn with Photon Fusion networking
@@ -24,9 +25,22 @@ public class PlayerStatsHandler : NetworkBehaviour
     [Tooltip("Duration of spawn immunity in seconds")]
     [SerializeField] private float spawnImmunityDuration = 1.5f;
 
-    [Header("Respawn")]
-    [Tooltip("Delay in seconds before a dead player respawns")]
-    [SerializeField] private float respawnDelay = 3f;
+    [Header("Respawn (see Game.Match.Core.RespawnFormula)")]
+    [Tooltip("Base respawn delay in seconds when the match goes Live.")]
+    [SerializeField] private float respawnStartSeconds = 3f;
+
+    [Tooltip("Base respawn delay in seconds at the end of Live and throughout Sudden Death.")]
+    [SerializeField] private float respawnEndSeconds = 12f;
+
+    [Tooltip("Minimum respawn delay in seconds. A maximal life bonus approaches this.")]
+    [SerializeField] private float respawnFloorSeconds = 2f;
+
+    [Tooltip("Points earned during a life that cut the time above the minimum to ~37%. " +
+             "Smaller = each point is worth more.")]
+    [SerializeField] private float lifePointsFalloff = 30f;
+
+    [Tooltip("When the match has no time limit, the base delay ramps from start to end over this many minutes.")]
+    [SerializeField] private float untimedRampMinutes = 10f;
 
     [Tooltip("Minimum seconds between consecutive hits (rapid-hit guard)")]
     [SerializeField] private float hitCooldown = 0.1f;
@@ -49,6 +63,15 @@ public class PlayerStatsHandler : NetworkBehaviour
     // Simulation-path timers (TickTimer = deterministic, authority-driven).
     [Networked] private TickTimer SpawnImmunityTimer { get; set; }
     [Networked] private TickTimer RespawnTimer { get; set; }
+
+    /// <summary>The time-scaled part of the current respawn delay (set at death, for the death screen).</summary>
+    [Networked] public float RespawnBaseSeconds { get; private set; }
+
+    /// <summary>Seconds taken off the base for points earned during the life that just ended.</summary>
+    [Networked] public float RespawnBonusSeconds { get; private set; }
+
+    /// <summary>Seconds until respawn while dead, otherwise null. Safe to read on any peer.</summary>
+    public float? RespawnTimeRemaining => IsDead ? RespawnTimer.RemainingTime(Runner) : null;
 
     // Per-attacker rapid-hit guard (server-only; keyed by the attacking NetworkObject's id).
     // Replaces the old single global HitCooldownTimer, which ate a second attacker's hit
@@ -205,8 +228,38 @@ public class PlayerStatsHandler : NetworkBehaviour
         // PlayerController; this RPC additionally handles the dimmed-sprite visual).
         RPC_DisablePlayerControls();
 
-        // Start respawn timer (simulation-path TickTimer, evaluated in FixedUpdateNetwork)
-        RespawnTimer = TickTimer.CreateFromSeconds(Runner, respawnDelay);
+        // Start respawn timer (simulation-path TickTimer, evaluated in FixedUpdateNetwork). Computed
+        // after the flag/coin drops so the life's stats are final.
+        RespawnDelay delay = ComputeRespawnDelay();
+        RespawnBaseSeconds = delay.BaseSeconds;
+        RespawnBonusSeconds = delay.BonusSeconds;
+        RespawnTimer = TickTimer.CreateFromSeconds(Runner, delay.TotalSeconds);
+    }
+
+    /// <summary>SERVER: time-scaled base delay minus the reward for points earned this life.</summary>
+    private RespawnDelay ComputeRespawnDelay()
+    {
+        float progress = 0f;
+        MatchManager match = MatchManager.Instance;
+        if (match != null)
+        {
+            float duration = match.LiveDurationSeconds > 0f
+                ? match.LiveDurationSeconds
+                : untimedRampMinutes * 60f;
+            progress = RespawnFormula.Progress(match.Phase, match.LiveElapsedSeconds, duration);
+        }
+
+        float lifePoints = MatchStatsManager.Instance != null
+            ? MatchStatsManager.Instance.LifePoints(Object.InputAuthority.PlayerId)
+            : 0f;
+
+        return RespawnFormula.Compute(progress, lifePoints, new RespawnTuning
+        {
+            StartSeconds = respawnStartSeconds,
+            EndSeconds = respawnEndSeconds,
+            FloorSeconds = respawnFloorSeconds,
+            PointsFalloff = lifePointsFalloff
+        });
     }
 
     /// <summary>
@@ -287,7 +340,10 @@ public class PlayerStatsHandler : NetworkBehaviour
         hitLedger.Clear(); // fresh life, no stale attacker cooldowns
 
         if (MatchStatsManager.Instance != null)
+        {
             MatchStatsManager.Instance.SetDead(Object.InputAuthority.PlayerId, false);
+            MatchStatsManager.Instance.BeginLife(Object.InputAuthority.PlayerId);
+        }
 
         // Teleport to the position chosen at death (RespawnPosition), so it matches where the
         // camera already transitioned to. Go through NetworkRigidbody2D.Teleport so proxies snap
