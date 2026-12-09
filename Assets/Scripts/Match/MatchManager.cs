@@ -64,6 +64,18 @@ public class MatchManager : NetworkBehaviour
     /// <summary>Seconds left in the current timed phase, or null when the phase has no running timer.</summary>
     public float? PhaseTimeRemaining => PhaseTimer.RemainingTime(Runner);
 
+    // SERVER-only, never networked (only the server times respawns): when Live began and how long
+    // it was configured to last (0 = untimed). Sudden Death keeps counting from the same start.
+    private int liveStartTick = -1;
+    private float liveDurationSeconds;
+
+    /// <summary>SERVER: seconds since Live began (0 before it has).</summary>
+    public float LiveElapsedSeconds =>
+        liveStartTick < 0 || Runner == null ? 0f : ((int)Runner.Tick - liveStartTick) * Runner.DeltaTime;
+
+    /// <summary>SERVER: the configured Live length in seconds, or 0 for an untimed match.</summary>
+    public float LiveDurationSeconds => liveDurationSeconds;
+
     private void Awake()
     {
         // Never Destroy() a spawned NetworkObject locally (desyncs Fusion's object table); disable
@@ -140,6 +152,8 @@ public class MatchManager : NetworkBehaviour
                     : 0f;
                 // matchTimeLimit == 0 means "no timer": capture is then the only end condition.
                 PhaseTimer = limit > 0f ? TickTimer.CreateFromSeconds(Runner, limit) : TickTimer.None;
+                liveStartTick = (int)Runner.Tick;
+                liveDurationSeconds = Mathf.Max(0f, limit);
                 break;
             case MatchPhase.SuddenDeath:
                 float cap = (GameSettingsManager.Instance != null)

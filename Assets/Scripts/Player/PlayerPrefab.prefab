@@ -352,7 +352,11 @@ MonoBehaviour:
   healthBar: {fileID: 0}
   bodyRenderer: {fileID: 5315627363694764139}
   spawnImmunityDuration: 1.5
-  respawnDelay: 2
+  respawnStartSeconds: 3
+  respawnEndSeconds: 12
+  respawnFloorSeconds: 2
+  lifePointsFalloff: 30
+  untimedRampMinutes: 10
   hitCooldown: 0.1
   _CurrentHealth: 0
   _IsDead: 0

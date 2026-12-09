@@ -41,6 +41,12 @@ public class MatchStatsManager : NetworkBehaviour
         FlagReturn = flagReturnWeight
     };
 
+    // SERVER-only, never networked: each player's earned score (deaths excluded) when their current
+    // life began, so LifePoints() can report what they earned since. Seeded by RegisterPlayer /
+    // RestoreEntry -- not by the avatar's Spawned(), which runs BEFORE RestoreEntry and would count
+    // a rejoiner's restored stats as points earned this life.
+    private readonly float[] lifeStartScore = new float[RosterCapacity];
+
     private void Awake()
     {
         // Never Destroy() a spawned NetworkObject locally (desyncs Fusion's object table on this
@@ -87,6 +93,7 @@ public class MatchStatsManager : NetworkBehaviour
             FlagCarrySeconds = 0,
             FlagReturns = 0
         });
+        lifeStartScore[index] = 0f;
     }
 
     /// <summary>
@@ -120,6 +127,7 @@ public class MatchStatsManager : NetworkBehaviour
             FlagCarrySeconds = slot.FlagCarrySeconds,
             FlagReturns = slot.FlagReturns
         });
+        lifeStartScore[index] = EarnedScore(Entries.Get(index));
     }
 
     /// <summary>SERVER: mirrors a team reassignment after the entry already exists (e.g. a team switch).</summary>
@@ -195,6 +203,27 @@ public class MatchStatsManager : NetworkBehaviour
         entry = Entries.Get(index);
         return entry.Active;
     }
+
+    /// <summary>SERVER: a new life starts now (respawn); LifePoints() counts from here.</summary>
+    public void BeginLife(int playerId)
+    {
+        if (!HasStateAuthority) return;
+        if (!TryGetMutable(playerId, out int index, out var entry)) return;
+        lifeStartScore[index] = EarnedScore(entry);
+    }
+
+    /// <summary>
+    /// SERVER: overall-score points earned since this player's current life began, excluding the
+    /// death penalty (it is the death being rewarded against, not something earned). Never negative.
+    /// </summary>
+    public float LifePoints(int playerId)
+    {
+        if (!TryGetMutable(playerId, out int index, out var entry)) return 0f;
+        return Mathf.Max(0f, EarnedScore(entry) - lifeStartScore[index]);
+    }
+
+    private float EarnedScore(PlayerStatEntry e) =>
+        ScoreFormula.Compute(e.Kills, 0, e.CoinsDeposited, e.FlagCarrySeconds, e.FlagReturns, Weights);
 
     private bool TryGetMutable(int playerId, out int index, out PlayerStatEntry entry)
     {

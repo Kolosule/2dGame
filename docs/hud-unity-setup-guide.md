@@ -36,12 +36,12 @@ Unity.exe -batchmode -nographics -quit -projectPath <project> -executeMethod Sim
 | Where | What it shows | Component |
 |---|---|---|
 | Top bar | `BLUE 12 │ 9:53 │ 7 RED` (team coins deposited, match clock) | `TeamScoreDisplay`, `MatchPhaseHud` |
-| Under top bar | `FIRST CAPTURE WINS` (static) | — |
 | Flag line | `YOUR FLAG: SAFE / STOLEN! / DROPPED` and `ENEMY FLAG: AT BASE / YOU HAVE IT! / TAKEN / DROPPED`, colour-coded | `FlagStatusDisplay` |
 | Vanguard line | `VANGUARD LV 1 · +3% DMG TAKEN` (penalty part only when above 0%) | `TeamScoreDisplay` |
 | Banner | Sudden Death (only in that phase) | `MatchPhaseHud` |
 | Message lines | Flag events (`CTFGameManager`) and unlock toasts (`HudToastFeed`) | — |
 | Centre | `GET READY` / `MATCH STARTS IN 3` | `MatchPhaseHud` |
+| Centre (while dead) | `RESPAWNING IN 8` and `12.0s base - 3.8s life bonus` (see [respawn-timer.md](respawn-timer.md)) | `RespawnCountdownDisplay` |
 | Low centre | Carrier hint: `BRING IT HOME TO WIN` or `YOUR FLAG MUST BE HOME TO SCORE` | `FlagStatusDisplay` |
 | Bottom left | `HP` segments + `70/100`, `COINS 3 (12)` (count and total value), deposit hint | `HealthSegmentDisplay`, `CoinDisplay` |
 | Bottom right | One small card per ability (name, `LOCKED / LV n / MAX`, cooldown bar for dash/stealth: full = ready), `NEXT: DASH LV 1 · 8 MORE` | `BuffIconDisplay` ×4, `NextUpgradeDisplay` |
@@ -57,6 +57,8 @@ tool and save. Hand edits to the built objects are lost the next time the tool r
 ## Playtest checklist
 
 - Health segments and `x/y` drop on damage and refill on respawn.
+- On death the centre shows `RESPAWNING IN n` counting down, with the base/bonus breakdown below.
+  It disappears on respawn.
 - `COINS n (value)` changes on pickup and resets on deposit.
 - After a deposit, the ability card tier text changes, a `… UNLOCKED` toast shows, and the
   `NEXT:` line advances.
