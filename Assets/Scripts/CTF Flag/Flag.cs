@@ -106,7 +106,8 @@ public class Flag : NetworkBehaviour
         OnStateChanged();
     }
 
-    private void Update()
+    // Fusion interpolates player transforms after Update and before LateUpdate.
+    private void LateUpdate()
     {
         // IMPORTANT: Only access networked properties if the object has been spawned
         if (Object == null || !Object.IsValid)
