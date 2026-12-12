@@ -15,12 +15,14 @@ public class RespawnReadoutTests
         Assert.AreEqual(expected, RespawnReadout.CountdownSeconds(remaining));
     }
 
-    [TestCase(12f, 3.8f, "12.0s base - 3.8s life bonus")]
-    [TestCase(12f, 0f, "12.0s base")]
-    [TestCase(12f, 0.04f, "12.0s base")]
-    public void Breakdown_ShowsBonusOnlyWhenVisible(float baseSeconds, float bonus, string expected)
+    [TestCase(12f, 0f, 3.8f, "12.0s base - 3.8s life bonus")]
+    [TestCase(12f, 3f, 3.8f, "12.0s base + 3.0s deaths - 3.8s life bonus")]
+    [TestCase(12f, 3f, 0f, "12.0s base + 3.0s deaths")]
+    [TestCase(12f, 0f, 0f, "12.0s base")]
+    [TestCase(12f, 0.04f, 0.04f, "12.0s base")]
+    public void Breakdown_ShowsPartsOnlyWhenVisible(float timeSeconds, float deaths, float bonus, string expected)
     {
-        Assert.AreEqual(expected, RespawnReadout.Breakdown(baseSeconds, bonus));
+        Assert.AreEqual(expected, RespawnReadout.Breakdown(timeSeconds, deaths, bonus));
     }
 
     [Test]
@@ -30,7 +32,8 @@ public class RespawnReadoutTests
         try
         {
             Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
-            Assert.AreEqual("12.0s base - 3.8s life bonus", RespawnReadout.Breakdown(12f, 3.8f));
+            Assert.AreEqual("12.0s base + 1.5s deaths - 3.8s life bonus",
+                RespawnReadout.Breakdown(12f, 1.5f, 3.8f));
         }
         finally
         {

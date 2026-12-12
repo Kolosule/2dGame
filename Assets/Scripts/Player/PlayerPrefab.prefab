@@ -357,6 +357,8 @@ MonoBehaviour:
   respawnFloorSeconds: 2
   lifePointsFalloff: 30
   untimedRampMinutes: 10
+  respawnSecondsPerDeath: 1
+  respawnMaxBaseSeconds: 20
   hitCooldown: 0.1
   _CurrentHealth: 0
   _IsDead: 0

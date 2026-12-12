@@ -11,13 +11,14 @@ namespace Game.Hud.Core
             remainingSeconds > 0f ? (int)Math.Ceiling(remainingSeconds) : 0;
 
         /// <summary>
-        /// "12.0s base - 3.8s life bonus", or just "12.0s base" when the bonus rounds to nothing.
-        /// Invariant culture so a comma-decimal locale never changes the layout. ASCII hyphen on
-        /// purpose: the default TMP font atlas has no U+2212 minus glyph.
+        /// "12.0s base + 3.0s deaths - 3.8s life bonus". The deaths and bonus parts are left out when
+        /// they round to nothing. Invariant culture so a comma-decimal locale never changes the
+        /// layout. ASCII hyphen on purpose: the default TMP font atlas has no U+2212 minus glyph.
         /// </summary>
-        public static string Breakdown(float baseSeconds, float bonusSeconds)
+        public static string Breakdown(float timeSeconds, float deathSeconds, float bonusSeconds)
         {
-            string b = Seconds(baseSeconds) + " base";
+            string b = Seconds(timeSeconds) + " base";
+            if (deathSeconds >= 0.05f) b += " + " + Seconds(deathSeconds) + " deaths";
             return bonusSeconds >= 0.05f ? b + " - " + Seconds(bonusSeconds) + " life bonus" : b;
         }
 

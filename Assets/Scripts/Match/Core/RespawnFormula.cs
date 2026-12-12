@@ -16,28 +16,39 @@ namespace Game.Match.Core
         /// point is worth more.
         /// </summary>
         public float PointsFalloff;
+        /// <summary>Added to the base for each earlier death this match (the first death adds nothing).</summary>
+        public float SecondsPerDeath;
+        /// <summary>Upper limit on the base (time + deaths); 0 = no limit. Never below the floor.</summary>
+        public float MaxBaseSeconds;
     }
 
     /// <summary>A computed respawn delay, split so the death screen can show where it came from.</summary>
     public readonly struct RespawnDelay
     {
-        public readonly float BaseSeconds;
+        /// <summary>The match-time part of the base.</summary>
+        public readonly float TimeSeconds;
+        /// <summary>The earlier-deaths part of the base (after the cap).</summary>
+        public readonly float DeathSeconds;
         public readonly float BonusSeconds;
+        public float BaseSeconds => TimeSeconds + DeathSeconds;
         public float TotalSeconds => BaseSeconds - BonusSeconds;
 
-        public RespawnDelay(float baseSeconds, float bonusSeconds)
+        public RespawnDelay(float timeSeconds, float deathSeconds, float bonusSeconds)
         {
-            BaseSeconds = baseSeconds;
+            TimeSeconds = timeSeconds;
+            DeathSeconds = deathSeconds;
             BonusSeconds = bonusSeconds;
         }
     }
 
     /// <summary>
-    /// Time-scaled respawn delay with a reward for points earned during the life that just ended:
-    ///   base  = lerp(Start, End, progress)       progress 0..1 across Live, 1 in Sudden Death
+    /// Time- and death-scaled respawn delay with a reward for points earned during the life that
+    /// just ended:
+    ///   base  = min(Max, lerp(Start, End, progress) + SecondsPerDeath × priorDeaths)
     ///   total = Floor + (base − Floor) × e^(−lifePoints / PointsFalloff)
-    /// The bonus shrinks only the time above the floor, so it stays meaningful as the base grows
-    /// and can never push the delay below the floor. Engine-free so it is unit-testable.
+    /// progress is 0..1 across Live and 1 in Sudden Death. The bonus shrinks only the time above the
+    /// floor, so it stays meaningful as the base grows and can never push the delay below the
+    /// floor. Engine-free so it is unit-testable.
     /// </summary>
     public static class RespawnFormula
     {
@@ -52,13 +63,21 @@ namespace Game.Match.Core
             return Clamp01(liveElapsedSeconds / liveDurationSeconds);
         }
 
-        public static RespawnDelay Compute(float progress, float lifePoints, RespawnTuning tuning)
+        /// <param name="priorDeaths">Deaths this match before the one being timed.</param>
+        public static RespawnDelay Compute(float progress, int priorDeaths, float lifePoints, RespawnTuning tuning)
         {
             float floor = Math.Max(0f, tuning.FloorSeconds);
             float start = Math.Max(floor, tuning.StartSeconds);
             float end = Math.Max(floor, tuning.EndSeconds);
 
-            float baseSeconds = start + (end - start) * Clamp01(progress);
+            float timeSeconds = start + (end - start) * Clamp01(progress);
+            float baseSeconds = timeSeconds + Math.Max(0f, tuning.SecondsPerDeath) * Math.Max(0, priorDeaths);
+            if (tuning.MaxBaseSeconds > 0f)
+            {
+                float cap = Math.Max(floor, tuning.MaxBaseSeconds);
+                baseSeconds = Math.Min(baseSeconds, cap);
+                timeSeconds = Math.Min(timeSeconds, cap);
+            }
 
             float points = lifePoints > 0f ? lifePoints : 0f; // also maps NaN to 0
             float decay = tuning.PointsFalloff > 0f
@@ -66,7 +85,7 @@ namespace Game.Match.Core
                 : 1f;
 
             float total = floor + (baseSeconds - floor) * decay;
-            return new RespawnDelay(baseSeconds, baseSeconds - total);
+            return new RespawnDelay(timeSeconds, baseSeconds - timeSeconds, baseSeconds - total);
         }
 
         private static float Clamp01(float v) => v > 0f ? (v < 1f ? v : 1f) : 0f;

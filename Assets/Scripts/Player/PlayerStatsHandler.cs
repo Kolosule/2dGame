@@ -42,6 +42,12 @@ public class PlayerStatsHandler : NetworkBehaviour
     [Tooltip("When the match has no time limit, the base delay ramps from start to end over this many minutes.")]
     [SerializeField] private float untimedRampMinutes = 10f;
 
+    [Tooltip("Seconds added to the base delay for each earlier death this match (the first death adds nothing).")]
+    [SerializeField] private float respawnSecondsPerDeath = 1f;
+
+    [Tooltip("Maximum base delay in seconds (match time + deaths), before the life bonus. 0 = no limit.")]
+    [SerializeField] private float respawnMaxBaseSeconds = 20f;
+
     [Tooltip("Minimum seconds between consecutive hits (rapid-hit guard)")]
     [SerializeField] private float hitCooldown = 0.1f;
 
@@ -64,8 +70,11 @@ public class PlayerStatsHandler : NetworkBehaviour
     [Networked] private TickTimer SpawnImmunityTimer { get; set; }
     [Networked] private TickTimer RespawnTimer { get; set; }
 
-    /// <summary>The time-scaled part of the current respawn delay (set at death, for the death screen).</summary>
-    [Networked] public float RespawnBaseSeconds { get; private set; }
+    /// <summary>The match-time part of the current respawn delay (set at death, for the death screen).</summary>
+    [Networked] public float RespawnTimeSeconds { get; private set; }
+
+    /// <summary>Seconds added to the current respawn delay for this player's earlier deaths.</summary>
+    [Networked] public float RespawnDeathSeconds { get; private set; }
 
     /// <summary>Seconds taken off the base for points earned during the life that just ended.</summary>
     [Networked] public float RespawnBonusSeconds { get; private set; }
@@ -231,12 +240,13 @@ public class PlayerStatsHandler : NetworkBehaviour
         // Start respawn timer (simulation-path TickTimer, evaluated in FixedUpdateNetwork). Computed
         // after the flag/coin drops so the life's stats are final.
         RespawnDelay delay = ComputeRespawnDelay();
-        RespawnBaseSeconds = delay.BaseSeconds;
+        RespawnTimeSeconds = delay.TimeSeconds;
+        RespawnDeathSeconds = delay.DeathSeconds;
         RespawnBonusSeconds = delay.BonusSeconds;
         RespawnTimer = TickTimer.CreateFromSeconds(Runner, delay.TotalSeconds);
     }
 
-    /// <summary>SERVER: time-scaled base delay minus the reward for points earned this life.</summary>
+    /// <summary>SERVER: time- and death-scaled base delay minus the reward for points earned this life.</summary>
     private RespawnDelay ComputeRespawnDelay()
     {
         float progress = 0f;
@@ -249,16 +259,26 @@ public class PlayerStatsHandler : NetworkBehaviour
             progress = RespawnFormula.Progress(match.Phase, match.LiveElapsedSeconds, duration);
         }
 
-        float lifePoints = MatchStatsManager.Instance != null
-            ? MatchStatsManager.Instance.LifePoints(Object.InputAuthority.PlayerId)
-            : 0f;
+        int playerId = Object.InputAuthority.PlayerId;
+        float lifePoints = 0f;
+        int priorDeaths = 0;
+        MatchStatsManager statsManager = MatchStatsManager.Instance;
+        if (statsManager != null)
+        {
+            lifePoints = statsManager.LifePoints(playerId);
+            // ReportDeathToStats has already counted this death, so exclude it.
+            if (statsManager.TryGetEntry(playerId, out PlayerStatEntry entry))
+                priorDeaths = entry.Deaths - 1;
+        }
 
-        return RespawnFormula.Compute(progress, lifePoints, new RespawnTuning
+        return RespawnFormula.Compute(progress, priorDeaths, lifePoints, new RespawnTuning
         {
             StartSeconds = respawnStartSeconds,
             EndSeconds = respawnEndSeconds,
             FloorSeconds = respawnFloorSeconds,
-            PointsFalloff = lifePointsFalloff
+            PointsFalloff = lifePointsFalloff,
+            SecondsPerDeath = respawnSecondsPerDeath,
+            MaxBaseSeconds = respawnMaxBaseSeconds
         });
     }
 
