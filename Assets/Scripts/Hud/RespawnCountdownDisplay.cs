@@ -3,8 +3,8 @@ using TMPro;
 using Game.Hud.Core;
 
 /// <summary>
-/// Death-screen respawn countdown ("RESPAWNING IN 8" / "12.0s base - 3.8s life bonus"). Shown only
-/// while the local player is dead. Reads the replicated respawn timer per frame (like the match
+/// Death-screen respawn countdown ("RESPAWNING IN 8" / "12.0s base + 3.0s deaths - 3.8s life bonus").
+/// Shown only while the local player is dead. Reads the replicated respawn timer per frame (like the match
 /// clock) but only reassigns text when the shown value changes.
 /// </summary>
 public class RespawnCountdownDisplay : MonoBehaviour, IHudBindable
@@ -15,7 +15,8 @@ public class RespawnCountdownDisplay : MonoBehaviour, IHudBindable
 
     private PlayerStatsHandler stats;
     private int lastSeconds = -1;
-    private float lastBase = -1f;
+    private float lastTime = -1f;
+    private float lastDeaths = -1f;
     private float lastBonus = -1f;
 
     public void Bind(HudContext ctx)
@@ -43,7 +44,7 @@ public class RespawnCountdownDisplay : MonoBehaviour, IHudBindable
         if (!show)
         {
             lastSeconds = -1;
-            lastBase = lastBonus = -1f;
+            lastTime = lastDeaths = lastBonus = -1f;
             return;
         }
 
@@ -54,12 +55,15 @@ public class RespawnCountdownDisplay : MonoBehaviour, IHudBindable
             lastSeconds = seconds;
         }
 
-        float baseSeconds = stats.RespawnBaseSeconds;
+        float timeSeconds = stats.RespawnTimeSeconds;
+        float deathSeconds = stats.RespawnDeathSeconds;
         float bonusSeconds = stats.RespawnBonusSeconds;
-        if ((baseSeconds != lastBase || bonusSeconds != lastBonus) && breakdownText != null)
+        if ((timeSeconds != lastTime || deathSeconds != lastDeaths || bonusSeconds != lastBonus) &&
+            breakdownText != null)
         {
-            breakdownText.text = RespawnReadout.Breakdown(baseSeconds, bonusSeconds);
-            lastBase = baseSeconds;
+            breakdownText.text = RespawnReadout.Breakdown(timeSeconds, deathSeconds, bonusSeconds);
+            lastTime = timeSeconds;
+            lastDeaths = deathSeconds;
             lastBonus = bonusSeconds;
         }
     }
