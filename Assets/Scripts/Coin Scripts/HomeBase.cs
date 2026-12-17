@@ -31,6 +31,7 @@ public class NetworkedHomeBase : NetworkBehaviour
     // SERVER-only: players currently overlapping this base's trigger. Used to re-check CTF
     // captures when the defending flag returns home while a carrier is already parked here.
     private readonly HashSet<PlayerRef> occupants = new HashSet<PlayerRef>();
+    private readonly List<PlayerRef> occupantScratch = new List<PlayerRef>();
 
     private void Start()
     {
@@ -75,13 +76,22 @@ public class NetworkedHomeBase : NetworkBehaviour
             // SERVER: event-driven CTF capture check. If the entering player is carrying the
             // enemy flag into their own base, CTFGameManager scores it. Replaces the old
             // per-tick flag-to-base distance polling.
-            if (HasStateAuthority && player.Object != null)
+            if (Object != null && Object.IsValid && HasStateAuthority &&
+                player.Object != null && player.Object.IsValid)
             {
                 PlayerRef carrier = player.Object.InputAuthority;
-                occupants.Add(carrier);
-                if (CTFGameManager.Instance != null)
+                if (carrier.IsRealPlayer)
                 {
-                    CTFGameManager.Instance.OnCarrierEnteredBase(carrier, TeamUtil.Normalize(baseTeam));
+                    occupants.Add(carrier);
+                    if (CTFGameManager.Instance != null)
+                    {
+                        CTFGameManager.Instance.OnCarrierEnteredBase(
+                            carrier, TeamUtil.Normalize(baseTeam), player.gameObject);
+                    }
+                }
+                else
+                {
+                    CTFGameManager.ClearCarriedFlagsForPlayer(Runner, carrier, player.gameObject);
                 }
             }
         }
@@ -113,12 +123,40 @@ public class NetworkedHomeBase : NetworkBehaviour
     /// </summary>
     public void ReevaluateOccupants()
     {
-        if (!HasStateAuthority || CTFGameManager.Instance == null) return;
+        if (Object == null || !Object.IsValid || !HasStateAuthority || CTFGameManager.Instance == null) return;
+        if (!CTFGameManager.IsMatchPlayActive()) return;
+        if (occupants.Count == 0) return;
 
         Team team = TeamUtil.Normalize(baseTeam);
-        foreach (PlayerRef carrier in occupants)
+        occupantScratch.Clear();
+        foreach (PlayerRef occupant in occupants)
+            occupantScratch.Add(occupant);
+
+        for (int i = 0; i < occupantScratch.Count; i++)
         {
-            CTFGameManager.Instance.OnCarrierEnteredBase(carrier, team);
+            PlayerRef carrier = occupantScratch[i];
+            if (!CTFGameManager.IsMatchPlayActive()) break;
+
+            bool hasAvatar = carrier.IsRealPlayer &&
+                             Runner.IsPlayerValid(carrier) &&
+                             Runner.TryGetPlayerObject(carrier, out NetworkObject avatarObj) &&
+                             avatarObj != null &&
+                             avatarObj.IsValid;
+            if (!hasAvatar)
+            {
+                CTFGameManager.Instance.DropFlagsCarriedBy(carrier);
+                occupants.Remove(carrier);
+                continue;
+            }
+
+            if (!CTFGameManager.TryValidatePlayer(Runner, carrier, out NetworkObject validObj, out Team carrierTeam))
+            {
+                CTFGameManager.Instance.DropFlagsCarriedBy(carrier, validObj != null ? validObj.gameObject : null);
+                continue;
+            }
+            if (carrierTeam != team) continue;
+
+            CTFGameManager.Instance.OnCarrierEnteredBase(carrier, team, validObj.gameObject);
         }
     }
 

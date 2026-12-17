@@ -1,5 +1,6 @@
 using Fusion;
 using UnityEngine;
+using Game.Match.Core;
 using Game.Stats.Core;
 using Game.Audio.Core;
 
@@ -163,18 +164,15 @@ public class Flag : NetworkBehaviour
     {
         if (!HasStateAuthority) return;
 
-        // Carrier disconnect/crash: death drops the flag via PlayerStatsHandler.Die(), but a
-        // player who vanishes without dying leaves the flag stuck in Carried forever (the
-        // auto-return timer only arms on Drop). If the carrier's player object no longer
-        // exists, drop the flag where it is so the auto-return countdown starts.
-        if (CurrentState == FlagState.Carried &&
-            !Runner.TryGetPlayerObject(CarrierPlayerRef, out _))
+        // Drop immediately if the carrier disconnected, despawned, died, or otherwise became
+        // ineligible (including if physics/death callbacks ever executed in an unexpected order).
+        if (CurrentState == FlagState.Carried && !HasValidLivingCarrier())
         {
             DropFlag();
         }
 
         if (CurrentState == FlagState.Carried && CarrierPlayerRef != PlayerRef.None &&
-            MatchManager.Instance != null && MatchManager.Instance.IsPlayActive)
+            CTFGameManager.IsMatchPlayActive())
         {
             int wholeSeconds = FlagCarryAccumulator.Tick(ref carrySecondsRemainder, Runner.DeltaTime);
             if (wholeSeconds > 0 && MatchStatsManager.Instance != null)
@@ -192,36 +190,59 @@ public class Flag : NetworkBehaviour
         }
     }
 
+    private bool HasValidLivingCarrier()
+    {
+        bool carrierEligible = CTFGameManager.TryValidatePlayer(
+            Runner, CarrierPlayerRef, out NetworkObject carrierObj, out Team carrierTeam);
+        if (!FlagInteractionGate.CanRetainCarriedFlag(
+                carrierEligible,
+                TeamUtil.ToNumber(carrierTeam),
+                TeamUtil.ToNumber(OwningTeamEnum)))
+        {
+            return false;
+        }
+
+        if (carrierGameObject != carrierObj.gameObject)
+            carrierGameObject = carrierObj.gameObject;
+
+        return true;
+    }
+
     private void OnTriggerEnter2D(Collider2D collision)
     {
         // Only process on server
-        if (!HasStateAuthority) return;
+        if (Object == null || !Object.IsValid || !HasStateAuthority) return;
+        if (collision == null) return;
 
-        // Get player components
-        GameObject player = collision.gameObject;
-        PlayerTeamData playerTeam = player.GetComponent<PlayerTeamData>();
-        NetworkObject playerNetworkObject = player.GetComponent<NetworkObject>();
-
-        if (playerTeam == null || playerNetworkObject == null)
+        // Player-initiated flag interactions are only permitted during Live or Sudden Death,
+        // and only for valid, living, spawned players.
+        if (!CTFGameManager.IsMatchPlayActive()) return;
+        if (!CTFGameManager.TryValidatePlayerObject(
+                Runner, collision.gameObject, out NetworkObject playerNetworkObject, out PlayerRef playerRef, out Team playerTeam))
+        {
             return;
+        }
+
+        Team owner = OwningTeamEnum;
+        if (!TeamUtil.IsPlayerTeam(owner)) return;
 
         // Handle different flag states
         switch (CurrentState)
         {
             case FlagState.AtHome:
                 // Enemy team can pick up flag from home
-                if (playerTeam.Team != TeamUtil.Normalize(owningTeam))
+                if (playerTeam != owner)
                 {
-                    PickupFlag(player, playerNetworkObject.InputAuthority);
+                    PickupFlag(playerNetworkObject.gameObject, playerRef);
                 }
                 break;
 
             case FlagState.Dropped:
                 // Own team returns a dropped flag straight home; the enemy steals it (carries it).
-                if (playerTeam.Team == TeamUtil.Normalize(owningTeam))
-                    ReturnFlag(playerNetworkObject.InputAuthority);
+                if (playerTeam == owner)
+                    ReturnFlag(playerRef);
                 else
-                    PickupFlag(player, playerNetworkObject.InputAuthority);
+                    PickupFlag(playerNetworkObject.gameObject, playerRef);
                 break;
 
             case FlagState.Carried:
@@ -236,7 +257,23 @@ public class Flag : NetworkBehaviour
     /// </summary>
     private void PickupFlag(GameObject player, PlayerRef playerRef)
     {
-        if (!HasStateAuthority) return;
+        if (Object == null || !Object.IsValid || !HasStateAuthority) return;
+
+        bool playActive = CTFGameManager.IsMatchPlayActive();
+        bool playerEligible = CTFGameManager.TryValidatePlayerObject(
+            Runner, player, out NetworkObject carrierObj, out PlayerRef resolvedRef, out Team playerTeam) &&
+            resolvedRef == playerRef;
+
+        Team owner = OwningTeamEnum;
+        if (!FlagInteractionGate.CanPlayerPickupFlag(
+                playActive,
+                playerEligible,
+                TeamUtil.ToNumber(playerTeam),
+                TeamUtil.ToNumber(owner),
+                CurrentState == FlagState.Carried))
+        {
+            return;
+        }
 
         // Cancel auto-return if it was running
         AutoReturnTimer = default;
@@ -244,11 +281,11 @@ public class Flag : NetworkBehaviour
 
         // Set flag state
         CurrentState = FlagState.Carried;
-        CarrierPlayerRef = playerRef;
-        carrierGameObject = player;
+        CarrierPlayerRef = resolvedRef;
+        carrierGameObject = carrierObj.gameObject;
 
         // Set flag carrier marker (if you have this component)
-        FlagCarrierMarker marker = player.GetComponent<FlagCarrierMarker>();
+        FlagCarrierMarker marker = carrierGameObject.GetComponent<FlagCarrierMarker>();
         if (marker != null)
         {
             marker.SetCarryingFlag(true);
@@ -257,8 +294,7 @@ public class Flag : NetworkBehaviour
         // Area of Interest: the carrier must replicate to EVERY player (even distant ones) or the
         // flag-direction HUD and carried-flag position desync for players outside the carrier's
         // region. NetworkRigidbody2D carries no position to a culling client otherwise.
-        NetworkObject carrierObj = player.GetComponent<NetworkObject>();
-        if (carrierObj != null && AreaOfInterestRegistrar.Instance != null)
+        if (AreaOfInterestRegistrar.Instance != null)
             AreaOfInterestRegistrar.Instance.AddAlwaysInterested(carrierObj);
 
         // Play pickup effect
@@ -266,18 +302,13 @@ public class Flag : NetworkBehaviour
             pickupEffect.Play();
 
         // Notify clients
-        PlayerTeamData playerTeam = player.GetComponent<PlayerTeamData>();
-        Team owner = TeamUtil.Normalize(owningTeam);
-        string notification = playerTeam.Team != owner
-            ? $"{TeamUtil.DisplayName(playerTeam.Team)} team has captured {TeamUtil.DisplayName(owner)}'s flag!"
-            : $"{TeamUtil.DisplayName(owner)} team is returning their flag!";
+        string notification = $"{TeamUtil.DisplayName(playerTeam)} team has captured {TeamUtil.DisplayName(owner)}'s flag!";
 
         // Notify clients via CTFGameManager
         if (CTFGameManager.Instance != null && HasStateAuthority)
         {
             CTFGameManager.Instance.RPC_ShowNotification(notification);
         }
-
     }
 
     /// <summary>
@@ -285,27 +316,24 @@ public class Flag : NetworkBehaviour
     /// </summary>
     public void DropFlag()
     {
-        if (!HasStateAuthority) return;
+        if (Object == null || !Object.IsValid || !HasStateAuthority) return;
         if (CurrentState != FlagState.Carried) return;
+
+        // Resolve carrier GameObject if needed so drop position, marker, and AoI cleanup always
+        // use the carrier's current pre-teleport position even if LateUpdate has not run yet.
+        ResolveCarrierGameObjectIfMissing();
+
+        if (carrierGameObject != null)
+        {
+            transform.position = carrierGameObject.transform.position + Vector3.up * carrierOffset;
+        }
 
         // Save drop position (networked so clients see the dropped flag in the right place)
         DropPosition = transform.position;
         HasDropPosition = true;
 
         // Clear carrier
-        if (carrierGameObject != null)
-        {
-            // Re-enable dash
-            FlagCarrierMarker marker = carrierGameObject.GetComponent<FlagCarrierMarker>();
-            if (marker != null)
-            {
-                marker.SetCarryingFlag(false);
-            }
-            NetworkObject carrierObj = carrierGameObject.GetComponent<NetworkObject>();
-            if (carrierObj != null && AreaOfInterestRegistrar.Instance != null)
-                AreaOfInterestRegistrar.Instance.RemoveAlwaysInterested(carrierObj);
-            carrierGameObject = null;
-        }
+        ClearCarrierBinding();
 
         // Update state
         CurrentState = FlagState.Dropped;
@@ -323,7 +351,6 @@ public class Flag : NetworkBehaviour
         {
             CTFGameManager.Instance.RPC_ShowNotification($"{TeamUtil.DisplayName(TeamUtil.Normalize(owningTeam))} flag has been dropped!");
         }
-
     }
 
     /// <summary>
@@ -333,32 +360,38 @@ public class Flag : NetworkBehaviour
     /// </summary>
     public void ReturnFlag(PlayerRef returner = default)
     {
-        if (!HasStateAuthority) return;
+        if (Object == null || !Object.IsValid || !HasStateAuthority) return;
+
+        // Player-initiated returns require active play and a valid, living, spawned teammate
+        // before modifying any flag state, timer, marker, notification, or return statistic.
+        if (returner != PlayerRef.None)
+        {
+            bool playActive = CTFGameManager.IsMatchPlayActive();
+            bool playerEligible = CTFGameManager.TryValidatePlayer(Runner, returner, out _, out Team returnerTeam);
+            if (!FlagInteractionGate.CanPlayerReturnFlag(
+                    playActive,
+                    playerEligible,
+                    TeamUtil.ToNumber(returnerTeam),
+                    TeamUtil.ToNumber(OwningTeamEnum),
+                    CurrentState == FlagState.Dropped))
+            {
+                return;
+            }
+        }
 
         // Cancel auto-return if running
         AutoReturnTimer = default;
         HasDropPosition = false;
 
         // Clear carrier
-        if (carrierGameObject != null)
-        {
-            FlagCarrierMarker marker = carrierGameObject.GetComponent<FlagCarrierMarker>();
-            if (marker != null)
-            {
-                marker.SetCarryingFlag(false);
-            }
-            NetworkObject carrierObj = carrierGameObject.GetComponent<NetworkObject>();
-            if (carrierObj != null && AreaOfInterestRegistrar.Instance != null)
-                AreaOfInterestRegistrar.Instance.RemoveAlwaysInterested(carrierObj);
-            carrierGameObject = null;
-        }
+        ClearCarrierBinding();
 
         // Reset state
         CurrentState = FlagState.AtHome;
         CarrierPlayerRef = PlayerRef.None;
         transform.position = HomePosition;
 
-        if (MatchStatsManager.Instance != null)
+        if (returner != PlayerRef.None && MatchStatsManager.Instance != null)
             MatchStatsManager.Instance.RecordFlagReturn(returner);
 
         // Notify clients, and re-check captures for any carrier already parked in a base
@@ -368,7 +401,35 @@ public class Flag : NetworkBehaviour
             CTFGameManager.Instance.RPC_ShowNotification($"{TeamUtil.DisplayName(TeamUtil.Normalize(owningTeam))} flag has been returned!");
             CTFGameManager.Instance.OnFlagReturnedHome();
         }
+    }
 
+    private void ResolveCarrierGameObjectIfMissing()
+    {
+        if (carrierGameObject == null && CarrierPlayerRef != PlayerRef.None &&
+            Runner != null && Runner.IsRunning &&
+            Runner.TryGetPlayerObject(CarrierPlayerRef, out NetworkObject resolvedCarrier) &&
+            resolvedCarrier != null)
+        {
+            carrierGameObject = resolvedCarrier.gameObject;
+        }
+    }
+
+    private void ClearCarrierBinding()
+    {
+        ResolveCarrierGameObjectIfMissing();
+        if (carrierGameObject == null) return;
+
+        FlagCarrierMarker marker = carrierGameObject.GetComponent<FlagCarrierMarker>();
+        if (marker != null)
+        {
+            marker.SetCarryingFlag(false);
+        }
+
+        NetworkObject carrierObj = carrierGameObject.GetComponent<NetworkObject>();
+        if (carrierObj != null && AreaOfInterestRegistrar.Instance != null)
+            AreaOfInterestRegistrar.Instance.RemoveAlwaysInterested(carrierObj);
+
+        carrierGameObject = null;
     }
 
     /// <summary>
@@ -484,7 +545,16 @@ public class Flag : NetworkBehaviour
     /// </summary>
     public bool IsCarriedBy(PlayerRef playerRef)
     {
-        return CurrentState == FlagState.Carried && CarrierPlayerRef == playerRef;
+        return playerRef != PlayerRef.None &&
+               CurrentState == FlagState.Carried &&
+               CarrierPlayerRef == playerRef;
+    }
+
+    public bool IsHeldByPlayer(PlayerRef playerRef, GameObject playerObject = null)
+    {
+        if (CurrentState != FlagState.Carried) return false;
+        if (playerRef != PlayerRef.None && CarrierPlayerRef == playerRef) return true;
+        return playerObject != null && carrierGameObject == playerObject;
     }
 
     /// <summary>
