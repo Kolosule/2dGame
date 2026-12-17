@@ -363,6 +363,9 @@ MonoBehaviour:
   _CurrentHealth: 0
   _IsDead: 0
   _RespawnPosition: {x: 0, y: 0, z: 0}
+  _RespawnTimeSeconds: 0
+  _RespawnDeathSeconds: 0
+  _RespawnBonusSeconds: 0
 --- !u!114 &-4804353808761203150
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -564,7 +567,7 @@ MonoBehaviour:
   - {fileID: 5315627363694764139}
   ownerAlpha: 0.5
   teammateAlpha: 0.5
-  enemyAlpha: 0.05
+  enemyAlpha: 0.01
 --- !u!114 &149290342099161498
 MonoBehaviour:
   m_ObjectHideFlags: 0
