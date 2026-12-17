@@ -303,12 +303,19 @@ git commit -m "feat(net): flag carrier stays always-interested to all players wh
 - [ ] **Step 1: Flip ReplicationFeatures to enable interest management**
 
 In `Assets/Photon/Fusion/Resources/NetworkProjectConfig.fusion`, in the `"Simulation"` block,
-change `ReplicationFeatures` from `1` (Scheduling only) to `2`
-(`SchedulingAndInterestManagement`):
+change `ReplicationFeatures` from `1` (`ReplicationFeatures.Scheduling`, scheduling only) to `3`
+(`ReplicationFeatures.SchedulingAndInterestManagement`, scheduling plus AoI):
 
 ```json
-        "ReplicationFeatures": 2,
+        "ReplicationFeatures": 3,
 ```
+
+> **Numeric mapping (`Fusion.Runtime.dll`):** `ReplicationFeatures` is a bitmask-backed enum:
+> `None = 0`, `Scheduling = 1` (`SchedulingEnabled = true`, `AreaOfInterestEnabled = false`), and
+> `SchedulingAndInterestManagement = 3` (`SchedulingEnabled = true`, `AreaOfInterestEnabled = true`).
+> Do **not** set `2` — `(2 & 1) != 1` and `(2 & 3) != 3`, so `2` disables **both** scheduling and
+> AoI. If AoI ever needs a temporary rollback during playtesting, revert to `1` (retains
+> scheduling while disabling AoI) and rebuild both server and client binaries.
 
 (Leave the AoI grid/cell size at Fusion defaults; tune later only if the multi-peer check shows
 quantization problems. This is the change that activates culling — it is intentionally last.)
@@ -338,19 +345,25 @@ These steps require the Editor and cannot be done from the authoring environment
 
 - [ ] **Step 4: USER — multi-peer verification (deferred, required)**
 
-Run a headless server + multiple clients (ideally near 20 via duplicated builds / MPPM):
+Run a headless dedicated server + 3–4 clients using rebuilt server and client builds (functional
+smoke test, not proof of 20-player capacity; see the testing guide §E for the full checklist):
 
-- [ ] **Bandwidth:** With AoI off vs. on, compare per-client inbound traffic (Fusion stats overlay
-      or `TryGetFusionStatistics`). Confirm a material drop when players are spread across the map
-      (target the documented ~3× reduction on player sync).
-- [ ] **No pop-in:** A nearby enemy player/enemy/coin must already be visible before it reaches the
-      screen edge. If objects pop in at the edge, raise `areaOfInterestRadius`.
-- [ ] **HUD/score at distance:** A player on the far side of the map still sees correct flag state,
-      score, and the flag-direction arrow.
-- [ ] **Flag carrier at distance:** While an enemy carries your flag far away (outside your region),
-      the flag-direction arrow tracks them and the carried flag renders above them. After they drop
-      or it returns, the now-distant former carrier is culled again (no permanent always-interest).
-- [ ] **Capture flow intact:** Pickup → carry across map → capture in base still scores correctly.
+- [ ] **Bandwidth (`1` vs. `3`):** With players spread across the map, compare per-client inbound
+      traffic (`FusionStats` overlay or `TryGetFusionStatistics`) between `ReplicationFeatures = 1`
+      (scheduling only, AoI off) and `ReplicationFeatures = 3` (scheduling + AoI on). Confirm a
+      material drop on spatially filtered objects under `3`.
+- [ ] **Spatial replication & re-entry (no auto-hide/despawn assumption):** Nearby players,
+      enemies, and projectiles replicate smoothly before reaching the screen edge; leaving a
+      client's AoI stops state updates on that client (Fusion does not automatically hide or
+      despawn an already-spawned object on AoI exit), and re-entering AoI resumes live state
+      replication cleanly.
+- [ ] **HUD/objectives at distance:** A player on the far side of the map still sees correct flag
+      state, team score, match timer/phase, scoreboard stats, and flag-direction arrows.
+- [ ] **Flag pickup/drop/return/capture, late join, and death/respawn:** While carrying a flag at
+      distance, dynamic always-interest keeps the carrier replicated across the map; drop and
+      return clear that forced interest, capture scores cleanly, a mid-match late joiner receives
+      all always-interested state (including any active carrier), and death/respawn across >25
+      units pre-streams the respawn region without pop-in.
 
 ---
 

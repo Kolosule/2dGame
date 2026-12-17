@@ -364,31 +364,82 @@ Run the headless server + at least **3** clients.
 
 ---
 
-## E. Phase 2a verification — Area of Interest
+## E. Phase 2a verification — Area of Interest (functional smoke test)
 
-Pre-req: §B wiring done; `NetworkProjectConfig` `ReplicationFeatures = 2` (already committed). Run
-the headless server + as many spread-out clients as you can.
+> **Scope:** Treat this 3–4 client procedure as a **functional smoke test** for AoI wiring and
+> replication behavior, **not** proof of 20-player server or bandwidth capacity.
+>
+> **Verified `ReplicationFeatures` values (`Fusion.Runtime.dll`):**
+> - `0` = `ReplicationFeatures.None` (`SchedulingEnabled = false`, `AreaOfInterestEnabled = false`)
+> - `1` = `ReplicationFeatures.Scheduling` (**scheduling only** — `SchedulingEnabled = true`, `AreaOfInterestEnabled = false`)
+> - `3` = `ReplicationFeatures.SchedulingAndInterestManagement` (**scheduling plus AoI** — `SchedulingEnabled = true`, `AreaOfInterestEnabled = true`)
+> - Do **not** use `2`: Fusion evaluates `SchedulingEnabled` as `(value & 1) == 1` and `AreaOfInterestEnabled` as `(value & 3) == 3`, so `2` disables **both**.
 
-**Measuring bandwidth.** Use Fusion's runtime stats overlay (add a `FusionStats` component / the
-Fusion realtime-stats canvas) or call `Runner.TryGetFusionStatistics(...)`. Compare **inbound
-traffic per client** in two runs: AoI off (`ReplicationFeatures = 1`) vs. on (`= 2`), with
-players spread across the map.
+**Prerequisites:**
+1. §B scene wiring is present in `Gameplay.unity`, and `Assets/Photon/Fusion/Resources/NetworkProjectConfig.fusion` sets `"ReplicationFeatures": 3`.
+2. **Rebuild both the dedicated server build and the client build** after any `NetworkProjectConfig.fusion` change so every peer runs the matching simulation config. Do not mix stale builds.
+3. Launch **1 headless dedicated server** (`-batchmode` / `-dedicatedServer`, `Runner.LocalPlayer == PlayerRef.None`) and connect **3–4 clients** (on a single PC, launch standalone clients with distinct `-identitySuffix` values so `PlayerIdentity` tokens stay unique).
 
-- [ ] **Bandwidth drops.** With players spread out, per-client inbound traffic is materially
-      lower with AoI on (target ~3× reduction on player sync). If players are all clustered, the
-      difference will be small — that's expected (everyone is in everyone's region).
-- [ ] **No pop-in.** A nearby enemy player / enemy / coin is already visible **before** it
-      reaches your screen edge. If objects pop in at the edge, raise
-      `PlayerController.areaOfInterestRadius` (default **25**) on the player prefab and re-test.
-- [ ] **HUD/score at distance.** A player on the far side of the map still sees correct flag
-      state, score, and the flag-direction arrow.
-- [ ] **Flag carrier at distance.** While an enemy carries **your** flag far away (outside your
-      region): the flag-direction arrow tracks them, and the carried flag renders above them.
-      After they drop it or it returns home, the now-distant former carrier is culled again (the
-      head marker / their body disappears when far). This confirms the dynamic carrier-interest
-      add/remove.
-- [ ] **Capture flow intact.** Pickup → carry across the map → capture in base still scores
-      correctly and ends the match.
+> **Important — leaving AoI does NOT automatically hide or despawn objects:** In Fusion 2, when a
+> previously spawned `NetworkObject` exits a client's AoI region, the server stops replicating state
+> updates for it to that client; Fusion does **not** despawn or hide the client's local GameObject
+> unless custom `OnObjectExitAOI` or local visibility code does so. In this project,
+> `FogOfWarSystem` hides enemies, projectiles, and non-carrying enemy players outside
+> `visionRadius = 20` (inside `areaOfInterestRadius = 25`), whereas non-carrying **teammates** stay
+> `AlwaysVisible` in fog and therefore remain rendered at their last replicated state while outside
+> 25 units. (Also note: coin prefabs currently carry no `NetworkTRSP`, so Fusion forces them to
+> global interest rather than spatial AoI filtering.)
+
+**Functional checklist (dedicated server + 3–4 clients):**
+
+- [ ] **Spatial replication.** Spread players >25 units apart (`PlayerController.areaOfInterestRadius = 25`).
+      Confirm nearby players, enemies, and projectiles replicate smoothly and are already present
+      before reaching the screen edge, while distant `NetworkTRSP` objects outside 25 units stop
+      receiving state updates (`Runner.GetObjectsInAreaOfInterestForPlayer(player)` on the server
+      excludes far non-marked players/enemies/projectiles).
+- [ ] **AoI re-entry.** Have two players separate well beyond 25 units (and fight/move around while
+      apart), then walk back within 25 units of each other and of a distant enemy zone. Confirm
+      live transform, team color, health, and animation state resume cleanly without stuck proxies
+      or mid-screen pop-in.
+- [ ] **Distant HUD and objectives.** From the far side of the map (>25 units from both flags, home
+      bases, and other players), confirm team score, match phase/timer, scoreboard rows, flag
+      status text, and flag-direction arrows stay accurate in real time.
+- [ ] **Flag pickup, drop, return, and capture.**
+      1. **Pickup at distance:** Have an enemy or teammate >25 units away pick up a flag — confirm
+         `AreaOfInterestRegistrar.AddAlwaysInterested` forces carrier replication so the distant
+         client's carried-flag visual and flag-direction arrow track the moving carrier smoothly.
+      2. **Drop at distance:** Have that distant carrier drop the flag (e.g. via death) — confirm
+         `RemoveAlwaysInterested` clears forced interest on the former carrier while the dropped
+         flag's world position and status still update globally.
+      3. **Return:** Let the dropped flag return (or touch-return it) at distance — confirm
+         `RemoveAlwaysInterested` is clean and the home-base flag state updates for far clients.
+      4. **Capture:** Complete a full pickup → cross-map carry → base capture and confirm scoring
+         and post-match transition succeed for all connected clients.
+- [ ] **Late join.** With a match already underway (test once with a flag actively carried far from
+      spawns), connect a 3rd/4th client mid-match. Confirm `AreaOfInterestRegistrar.OnPlayerJoined`
+      immediately grants interest in global/marked managers, flags, and any active flag carrier, and
+      the late joiner sees valid team assignments, HUD state, and scoreboard entries.
+- [ ] **Death and respawn.** Kill a player whose team spawn point is >25 units from their death
+      location (also test dying while carrying a flag). Confirm the flag drops and clears dynamic
+      carrier interest, and that `PlayerController`'s dual AoI registration while `IsDead`
+      (`transform.position` + `stats.RespawnPosition`) pre-replicates players/enemies near the
+      respawn point during the camera glide so nothing pops in on respawn.
+- [ ] **Bandwidth comparison (`1` vs. `3` with spread-out players).** Measure per-client inbound
+      traffic (`FusionStats` overlay or `Runner.TryGetFusionStatistics(...)`) with 3–4 players
+      spread across opposite ends of the map in two matched runs (rebuilding server + client builds
+      for each setting): **`ReplicationFeatures = 1`** (scheduling only, AoI off) versus
+      **`ReplicationFeatures = 3`** (scheduling + AoI on). Confirm inbound replication traffic per
+      client is lower with `3` when players are spread out (clustered players will show little
+      difference because their 25-unit regions overlap).
+
+**Temporary rollback (`ReplicationFeatures = 1`):**
+- If a playtest uncovers an AoI regression that blocks gameplay, temporarily set
+  `"ReplicationFeatures": 1` (`ReplicationFeatures.Scheduling`) in
+  `Assets/Photon/Fusion/Resources/NetworkProjectConfig.fusion` and **rebuild both server and client
+  builds**. Value `1` **retains replication scheduling** (`SchedulingEnabled = true`) while
+  **disabling AoI** (`AreaOfInterestEnabled = false`).
+- Treat `1` strictly as a **temporary rollback** — do **not** silently leave the project on `1` or
+  claim Phase 2a multiplayer AoI verification passed while AoI is disabled.
 
 **AoI debugging aids.**
 - `Runner.GetObjectsInAreaOfInterestForPlayer(player)` (server-only) lists what a given player
@@ -453,8 +504,10 @@ with data-driven `canFly` flight; center-scaled difficulty + zone leashing.
       spawn). Positions track smoothly on non-host clients.
 - [ ] **Flyer** archetypes actually fly (ignore ground) while Box/Circle/Octagon stay grounded —
       the `canFly` flag is honored the same on server and every client.
-- [ ] Difficulty scales toward the center of the map and enemies leash to their zone; a distant
-      enemy is AoI-culled and reappears as you approach (no pop-in mid-screen).
+- [ ] Difficulty scales toward the center of the map and enemies leash to their zone; distant
+      enemies stop replicating outside AoI (hidden locally by Fog of War beyond `visionRadius = 20`)
+      and resume smooth replication as you approach within `areaOfInterestRadius = 25` (no pop-in
+      mid-screen).
 - [ ] Enemy attack damage/knockback (the timing-based combat pass) applies server-authoritatively
       and is felt identically on all clients.
 
@@ -494,7 +547,7 @@ icons, cooldown fills.
 | Clients can't find the match | Wrong Photon App ID, or **region mismatch** (a build made before the `usw` pin) | server and clients must share the same App ID **and** `FixedRegion = usw`; rebuild both (see §A.4 / runbook) |
 | Only local (US) players find the match; AU/JP can't | one peer on an unpinned/Best-Region build | pin `FixedRegion = usw`, rebuild **both** server and client |
 | "Two assembly definitions in the same folder" compile error | new scripts placed under `Assets/Scripts/Net/` (the engine-free `Game.Net` asmdef) | move them out (AoI → `AreaOfInterest/`, pooling → `Pooling/`) |
-| Far enemy *players* never appear even when close | radius too small, or AoI region not being added | confirm `ReplicationFeatures = 2` and that `PlayerController.FixedUpdateNetwork` runs on the server |
+| Far enemy *players* never appear even when close | radius too small, stale build, or AoI region not being added | confirm `ReplicationFeatures = 3` (not `2`, which disables scheduling and AoI; `1` is scheduling-only rollback), rebuild server + client builds, and verify `PlayerController.FixedUpdateNetwork` runs on the server |
 | Enemies visible/moving on the server log, or spawned twice | enemy spawn not gated to server authority | enemies must spawn on the server only; clients receive them replicated |
 | Flyer enemies fall / grounded enemies float | `canFly` not read consistently from the `EnemyStats` archetype | confirm the prefab points at the right `EnemyStats_*` asset; flight is data-driven, not per-prefab code |
 | HUD values frozen at spawn defaults on a client | HUD not subscribed to the network events (polling holdover) | confirm the display components in `Assets/Scripts/Hud` bind to the event source, not a one-shot read |
