@@ -1,3 +1,4 @@
+using System;
 using Fusion;
 using UnityEngine;
 using Game.Stats.Core;
@@ -13,13 +14,15 @@ using Game.Stats.Core;
 /// GameObject with AlwaysInterestedMarker in the inspector, exactly like TeamScoreManager and
 /// MatchManager.
 ///
-/// See docs/superpowers/specs/2026-07-29-scoreboard-killfeed-design.md.
+/// Physical Entries slots (0 .. RosterCapacity - 1) are reusable and decoupled from Photon's
+/// monotonically increasing PlayerIds; each active PlayerStatEntry carries its owner's PlayerId
+/// so every client and late joiner resolves the same mapping from replicated state.
 /// </summary>
 public class MatchStatsManager : NetworkBehaviour
 {
     public static MatchStatsManager Instance { get; private set; }
 
-    /// <summary>Matches GameNetworkManager.maxPlayers (20); slots are indexed by PlayerId directly.</summary>
+    /// <summary>Matches GameNetworkManager.maxPlayers (20 concurrent players); slots are reusable.</summary>
     public const int RosterCapacity = 20;
 
     [Networked, Capacity(RosterCapacity)]
@@ -41,11 +44,31 @@ public class MatchStatsManager : NetworkBehaviour
         FlagReturn = flagReturnWeight
     };
 
-    // SERVER-only, never networked: each player's earned score (deaths excluded) when their current
-    // life began, so LifePoints() can report what they earned since. Seeded by RegisterPlayer /
-    // RestoreEntry -- not by the avatar's Spawned(), which runs BEFORE RestoreEntry and would count
-    // a rejoiner's restored stats as points earned this life.
+    // SERVER-only, never networked: each slot's earned score (deaths excluded) when its occupant's
+    // current life began, so LifePoints() can report what they earned since. Indexed by physical
+    // roster slot (0 .. RosterCapacity - 1) and always cleared before a slot is reused. Seeded by
+    // RegisterPlayer / RestoreEntry -- not by the avatar's Spawned(), which runs BEFORE RestoreEntry
+    // and would count a rejoiner's restored stats as points earned this life.
     private readonly float[] lifeStartScore = new float[RosterCapacity];
+
+    private bool IsSpawnedAndValid => Object != null && Object.IsValid;
+    private bool CanMutateAuthorityState => IsSpawnedAndValid && HasStateAuthority;
+
+    public int ActivePlayerCount
+    {
+        get
+        {
+            if (!IsSpawnedAndValid) return 0;
+            int count = 0;
+            for (int i = 0; i < RosterCapacity; i++)
+            {
+                PlayerStatEntry entry = Entries.Get(i);
+                if (entry.Active && RosterIndex.IsValidPlayerId(entry.PlayerId))
+                    count++;
+            }
+            return count;
+        }
+    }
 
     private void Awake()
     {
@@ -53,6 +76,29 @@ public class MatchStatsManager : NetworkBehaviour
         // peer); disable the duplicate and leave it inert, matching TeamScoreManager's guard.
         if (Instance != null && Instance != this) { enabled = false; return; }
         Instance = this;
+        Array.Clear(lifeStartScore, 0, lifeStartScore.Length);
+    }
+
+    public override void Spawned()
+    {
+        // NetworkedSpawnManager appears earlier in Gameplay.unity and may have already registered
+        // initial players during RegisterSceneObjects before this Spawned() runs; preserve active
+        // slots and normalize only unoccupied slots.
+        for (int i = 0; i < RosterCapacity; i++)
+        {
+            PlayerStatEntry entry = Entries.Get(i);
+            if (!entry.Active)
+            {
+                lifeStartScore[i] = 0f;
+                if (HasStateAuthority)
+                    Entries.Set(i, CreateClearedEntry());
+            }
+        }
+    }
+
+    public override void Despawned(NetworkRunner runner, bool hasState)
+    {
+        Array.Clear(lifeStartScore, 0, lifeStartScore.Length);
     }
 
     private void OnDestroy()
@@ -61,28 +107,42 @@ public class MatchStatsManager : NetworkBehaviour
     }
 
     /// <summary>
-    /// SERVER: create/refresh a player's roster entry. Called once at spawn from
-    /// NetworkedSpawnManager.TrySpawnPlayer, which already knows the resolved team -- so this sets
-    /// Team directly and does not depend on PlayerTeamData.SetTeam's mirror having run first.
+    /// SERVER: create/refresh a player's roster entry in a reusable physical slot. Called once at
+    /// spawn from NetworkedSpawnManager.TrySpawnPlayer, which already knows the resolved team --
+    /// so this sets Team directly and does not depend on PlayerTeamData.SetTeam's mirror having run first.
     /// </summary>
-    public void RegisterPlayer(int playerId, int team, string displayName)
+    public bool RegisterPlayer(int playerId, int team, string displayName)
     {
-        if (!HasStateAuthority) return;
-        if (!RosterIndex.TryResolve(playerId, RosterCapacity, out int index))
+        if (!CanMutateAuthorityState) return false;
+        if (!RosterIndex.IsValidPlayerId(playerId))
         {
-            // Loud on purpose: a silent drop here discards every stat this player ever earns for
-            // the rest of the match with nothing in the console. RosterCapacity, GameNetworkManager
-            // .maxPlayers, and NetworkProjectConfig's Simulation.PlayerCount are only coupled by
-            // comment -- if session size is ever raised without updating all three, this is how
-            // you find out.
-            Debug.LogError($"MatchStatsManager.RegisterPlayer: playerId {playerId} exceeds " +
-                            $"RosterCapacity ({RosterCapacity}); this player's stats will not be tracked.");
-            return;
+            Debug.LogWarning($"MatchStatsManager.RegisterPlayer: invalid playerId {playerId} ignored.");
+            return false;
         }
 
+        Span<int> slotPlayerIds = stackalloc int[RosterCapacity];
+        ReadSlotOwners(slotPlayerIds);
+        if (!RosterIndex.TryAllocate(slotPlayerIds, playerId, out int index, out bool alreadyRegistered))
+        {
+            Debug.LogError($"MatchStatsManager.RegisterPlayer: cannot register playerId {playerId}; " +
+                           $"all {RosterCapacity} roster slots are already occupied.");
+            return false;
+        }
+
+        if (alreadyRegistered)
+        {
+            PlayerStatEntry existing = Entries.Get(index);
+            existing.Team = (byte)team;
+            existing.DisplayName = displayName ?? string.Empty;
+            Entries.Set(index, existing);
+            return true;
+        }
+
+        ClearSlot(index);
         Entries.Set(index, new PlayerStatEntry
         {
             Active = true,
+            PlayerId = playerId,
             Team = (byte)team,
             DisplayName = displayName ?? string.Empty,
             IsDead = false,
@@ -94,29 +154,39 @@ public class MatchStatsManager : NetworkBehaviour
             FlagReturns = 0
         });
         lifeStartScore[index] = 0f;
+        return true;
     }
 
     /// <summary>
-    /// SERVER: recreate a reconnecting player's roster entry under their NEW PlayerId, carrying the
-    /// counters saved when they dropped.
-    ///
-    /// Slots are indexed by PlayerId and a rejoiner always gets a different one, so the old row
-    /// cannot simply be kept: it stays behind, invisible (the scoreboard filters on
-    /// Runner.ActivePlayers) and fully overwritten by RegisterPlayer if that id is ever reassigned.
+    /// SERVER: recreate a reconnecting player's roster entry under their NEW PlayerId in a free
+    /// reusable slot, carrying the counters saved when they dropped and seeding lifeStartScore from
+    /// their restored earned score so the fresh post-reconnect life begins at 0 life points.
     /// </summary>
-    public void RestoreEntry(int playerId, int team, string displayName, ReconnectHeldSlot slot)
+    public bool RestoreEntry(int playerId, int team, string displayName, ReconnectHeldSlot slot)
     {
-        if (!HasStateAuthority || slot == null) return;
-        if (!RosterIndex.TryResolve(playerId, RosterCapacity, out int index))
+        if (!CanMutateAuthorityState || slot == null) return false;
+        if (!RosterIndex.IsValidPlayerId(playerId))
         {
-            Debug.LogError($"MatchStatsManager.RestoreEntry: playerId {playerId} exceeds " +
-                            $"RosterCapacity ({RosterCapacity}); this player's restored stats will not be tracked.");
-            return;
+            Debug.LogWarning($"MatchStatsManager.RestoreEntry: invalid playerId {playerId} ignored.");
+            return false;
         }
 
-        Entries.Set(index, new PlayerStatEntry
+        Span<int> slotPlayerIds = stackalloc int[RosterCapacity];
+        ReadSlotOwners(slotPlayerIds);
+        if (!RosterIndex.TryAllocate(slotPlayerIds, playerId, out int index, out bool alreadyRegistered))
+        {
+            Debug.LogError($"MatchStatsManager.RestoreEntry: cannot restore playerId {playerId}; " +
+                           $"all {RosterCapacity} roster slots are already occupied.");
+            return false;
+        }
+
+        if (!alreadyRegistered)
+            ClearSlot(index);
+
+        PlayerStatEntry restored = new PlayerStatEntry
         {
             Active = true,
+            PlayerId = playerId,
             Team = (byte)team,
             DisplayName = displayName ?? string.Empty,
             IsDead = false,
@@ -126,14 +196,44 @@ public class MatchStatsManager : NetworkBehaviour
             CoinsDeposited = slot.CoinsDeposited,
             FlagCarrySeconds = slot.FlagCarrySeconds,
             FlagReturns = slot.FlagReturns
-        });
-        lifeStartScore[index] = EarnedScore(Entries.Get(index));
+        };
+        Entries.Set(index, restored);
+        lifeStartScore[index] = EarnedScore(restored);
+        return true;
+    }
+
+    /// <summary>
+    /// SERVER: scrub and free a departing player's physical roster slot (including lifeStartScore)
+    /// so a future joiner reusing that slot starts completely clean. Must be called AFTER reconnect
+    /// state capture (GameNetworkManager.ServerCaptureForReconnect).
+    /// </summary>
+    public bool ReleasePlayer(int playerId)
+    {
+        if (!CanMutateAuthorityState || !RosterIndex.IsValidPlayerId(playerId))
+            return false;
+
+        Span<int> slotPlayerIds = stackalloc int[RosterCapacity];
+        ReadSlotOwners(slotPlayerIds);
+        if (!RosterIndex.TryRelease(slotPlayerIds, playerId, out int releasedIndex))
+            return false;
+
+        ClearSlot(releasedIndex);
+        return true;
+    }
+
+    /// <summary>SERVER: clear all roster slots and life-score baselines for a match reset.</summary>
+    public void ResetAll()
+    {
+        Array.Clear(lifeStartScore, 0, lifeStartScore.Length);
+        if (!CanMutateAuthorityState) return;
+
+        for (int i = 0; i < RosterCapacity; i++)
+            ClearSlot(i);
     }
 
     /// <summary>SERVER: mirrors a team reassignment after the entry already exists (e.g. a team switch).</summary>
     public void SetTeam(int playerId, int team)
     {
-        if (!HasStateAuthority) return;
         if (!TryGetMutable(playerId, out int index, out var entry)) return;
         entry.Team = (byte)team;
         Entries.Set(index, entry);
@@ -141,7 +241,6 @@ public class MatchStatsManager : NetworkBehaviour
 
     public void SetDead(int playerId, bool isDead)
     {
-        if (!HasStateAuthority) return;
         if (!TryGetMutable(playerId, out int index, out var entry)) return;
         entry.IsDead = isDead;
         Entries.Set(index, entry);
@@ -149,7 +248,7 @@ public class MatchStatsManager : NetworkBehaviour
 
     public void RecordKill(PlayerRef attacker)
     {
-        if (!HasStateAuthority || !attacker.IsRealPlayer) return;
+        if (!attacker.IsRealPlayer) return;
         if (!TryGetMutable(attacker.PlayerId, out int index, out var entry)) return;
         entry.Kills++;
         Entries.Set(index, entry);
@@ -157,7 +256,7 @@ public class MatchStatsManager : NetworkBehaviour
 
     public void RecordDeath(PlayerRef player)
     {
-        if (!HasStateAuthority || !player.IsRealPlayer) return;
+        if (!player.IsRealPlayer) return;
         if (!TryGetMutable(player.PlayerId, out int index, out var entry)) return;
         entry.Deaths++;
         Entries.Set(index, entry);
@@ -165,7 +264,7 @@ public class MatchStatsManager : NetworkBehaviour
 
     public void RecordCapture(PlayerRef carrier)
     {
-        if (!HasStateAuthority || !carrier.IsRealPlayer) return;
+        if (!carrier.IsRealPlayer) return;
         if (!TryGetMutable(carrier.PlayerId, out int index, out var entry)) return;
         entry.Captures++;
         Entries.Set(index, entry);
@@ -173,7 +272,7 @@ public class MatchStatsManager : NetworkBehaviour
 
     public void RecordDeposit(PlayerRef player, int points)
     {
-        if (!HasStateAuthority || !player.IsRealPlayer || points <= 0) return;
+        if (!player.IsRealPlayer || points <= 0) return;
         if (!TryGetMutable(player.PlayerId, out int index, out var entry)) return;
         entry.CoinsDeposited += points;
         Entries.Set(index, entry);
@@ -181,7 +280,7 @@ public class MatchStatsManager : NetworkBehaviour
 
     public void RecordFlagCarrySeconds(PlayerRef carrier, int seconds)
     {
-        if (!HasStateAuthority || !carrier.IsRealPlayer || seconds <= 0) return;
+        if (!carrier.IsRealPlayer || seconds <= 0) return;
         if (!TryGetMutable(carrier.PlayerId, out int index, out var entry)) return;
         entry.FlagCarrySeconds += seconds;
         Entries.Set(index, entry);
@@ -189,25 +288,38 @@ public class MatchStatsManager : NetworkBehaviour
 
     public void RecordFlagReturn(PlayerRef returner)
     {
-        if (!HasStateAuthority || !returner.IsRealPlayer) return;
+        if (!returner.IsRealPlayer) return;
         if (!TryGetMutable(returner.PlayerId, out int index, out var entry)) return;
         entry.FlagReturns++;
         Entries.Set(index, entry);
     }
 
-    /// <summary>Read accessor for the scoreboard UI. False when the slot is unused or out of range.</summary>
+    /// <summary>Read accessor for server and clients (including late joiners). False when not registered.</summary>
     public bool TryGetEntry(int playerId, out PlayerStatEntry entry)
     {
         entry = default;
-        if (!RosterIndex.TryResolve(playerId, RosterCapacity, out int index)) return false;
+        if (!TryGetSlotIndex(playerId, out int index)) return false;
         entry = Entries.Get(index);
         return entry.Active;
+    }
+
+    /// <summary>Resolves the physical Entries slot index currently assigned to playerId on any peer.</summary>
+    public bool TryGetSlotIndex(int playerId, out int slotIndex)
+    {
+        if (!IsSpawnedAndValid || !RosterIndex.IsValidPlayerId(playerId))
+        {
+            slotIndex = -1;
+            return false;
+        }
+
+        Span<int> slotPlayerIds = stackalloc int[RosterCapacity];
+        ReadSlotOwners(slotPlayerIds);
+        return RosterIndex.TryResolve(slotPlayerIds, playerId, out slotIndex);
     }
 
     /// <summary>SERVER: a new life starts now (respawn); LifePoints() counts from here.</summary>
     public void BeginLife(int playerId)
     {
-        if (!HasStateAuthority) return;
         if (!TryGetMutable(playerId, out int index, out var entry)) return;
         lifeStartScore[index] = EarnedScore(entry);
     }
@@ -225,22 +337,58 @@ public class MatchStatsManager : NetworkBehaviour
     private float EarnedScore(PlayerStatEntry e) =>
         ScoreFormula.Compute(e.Kills, 0, e.CoinsDeposited, e.FlagCarrySeconds, e.FlagReturns, Weights);
 
+    private void ReadSlotOwners(Span<int> slotPlayerIds)
+    {
+        for (int i = 0; i < RosterCapacity; i++)
+        {
+            PlayerStatEntry entry = Entries.Get(i);
+            slotPlayerIds[i] = entry.Active && RosterIndex.IsValidPlayerId(entry.PlayerId)
+                ? entry.PlayerId
+                : RosterIndex.UnassignedPlayerId;
+        }
+    }
+
+    private static PlayerStatEntry CreateClearedEntry() => new PlayerStatEntry
+    {
+        Active = false,
+        PlayerId = RosterIndex.UnassignedPlayerId
+    };
+
+    private void ClearSlot(int index)
+    {
+        Entries.Set(index, CreateClearedEntry());
+        lifeStartScore[index] = 0f;
+    }
+
     private bool TryGetMutable(int playerId, out int index, out PlayerStatEntry entry)
     {
+        index = -1;
         entry = default;
-        if (!RosterIndex.TryResolve(playerId, RosterCapacity, out index)) return false;
+        if (!CanMutateAuthorityState || !RosterIndex.IsValidPlayerId(playerId)) return false;
+
+        Span<int> slotPlayerIds = stackalloc int[RosterCapacity];
+        ReadSlotOwners(slotPlayerIds);
+        if (!RosterIndex.TryResolve(slotPlayerIds, playerId, out index)) return false;
+
         entry = Entries.Get(index);
-        return entry.Active; // ignore writes for a player with no registered entry yet
+        if (!entry.Active)
+        {
+            index = -1;
+            entry = default;
+            return false;
+        }
+        return true;
     }
 }
 
 /// <summary>
-/// One player's replicated match stats, plus the identity/state slice the scoreboard needs
-/// regardless of AoI distance. Indexed by PlayerId in MatchStatsManager.Entries.
+/// One player's replicated match stats, plus the identity/state slice (including PlayerId) that
+/// every client needs regardless of AoI distance to resolve scoreboard rows from reusable slots.
 /// </summary>
 public struct PlayerStatEntry : INetworkStruct
 {
     public NetworkBool Active;
+    public int PlayerId;
     public byte Team;
     // _16 matches LobbyProtocol.MaxNicknameChars, the cap SanitizeNickname actually enforces.
     // (MaxNicknameBytes = 64 is the UTF-8 wire budget for the lobby message -- a different unit.)

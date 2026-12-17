@@ -146,6 +146,16 @@ public class NetworkedSpawnManager : NetworkBehaviour, INetworkRunnerCallbacks
         }
 
         spawnedPlayers.Remove(player);
+
+        // When GameNetworkManager owns this runner, its OnPlayerLeft runs first, captures reconnect
+        // state, and releases the MatchStatsManager slot. Release here too only when running without
+        // an owning GameNetworkManager (e.g. standalone scene/simulation tests) so we never wipe a
+        // slot before ServerCaptureForReconnect reads it.
+        if (MatchStatsManager.Instance != null &&
+            (GameNetworkManager.Instance == null || !GameNetworkManager.Instance.OwnsRunner(runner)))
+        {
+            MatchStatsManager.Instance.ReleasePlayer(player.PlayerId);
+        }
     }
 
     /// <summary>
@@ -155,7 +165,7 @@ public class NetworkedSpawnManager : NetworkBehaviour, INetworkRunnerCallbacks
     /// </summary>
     private void TrySpawnPlayer(PlayerRef player)
     {
-        if (!Object.HasStateAuthority)
+        if (!Object.HasStateAuthority || !player.IsRealPlayer)
             return;
 
         if (spawnedPlayers.Contains(player))
@@ -205,7 +215,8 @@ public class NetworkedSpawnManager : NetworkBehaviour, INetworkRunnerCallbacks
         int team = AssignTeam(player, choice);
 
         Vector3 spawnPosition = GetSpawnPosition(team);
-        SpawnPlayer(Runner, player, spawnPosition, team, sessionOwner, restore);
+        if (!TrySpawnAvatar(Runner, player, spawnPosition, team, sessionOwner, restore))
+            return;
 
         if (MatchStatsManager.Instance != null)
         {
@@ -219,15 +230,15 @@ public class NetworkedSpawnManager : NetworkBehaviour, INetworkRunnerCallbacks
         }
     }
 
-    private void SpawnPlayer(NetworkRunner runner, PlayerRef player, Vector3 spawnPosition, int team,
-                             GameNetworkManager sessionOwner, ReconnectHeldSlot restore)
+    private bool TrySpawnAvatar(NetworkRunner runner, PlayerRef player, Vector3 spawnPosition, int team,
+                                GameNetworkManager sessionOwner, ReconnectHeldSlot restore)
     {
         if (playerPrefab == null)
         {
             Debug.LogError("Player prefab not assigned!");
-            return;
+            RollbackFailedSpawn(player, team, sessionOwner, restore);
+            return false;
         }
-
 
         NetworkObject spawnedObject = Runner.Spawn(
             playerPrefab,
@@ -240,17 +251,26 @@ public class NetworkedSpawnManager : NetworkBehaviour, INetworkRunnerCallbacks
         if (spawnedObject == null)
         {
             Debug.LogError($"Failed to spawn player {player.PlayerId}!");
-            // Roll the bookkeeping back so a later trigger can retry the spawn cleanly.
-            spawnedPlayers.Remove(player);
-            if (playerTeams.Remove(player))
-            {
-                if (team == 1) team1Count--;
-                else if (team == 2) team2Count--;
-            }
-            // Park the restore again so the retry still restores them.
-            if (restore != null)
-                sessionOwner.ReturnRestore(player, restore);
+            RollbackFailedSpawn(player, team, sessionOwner, restore);
+            return false;
         }
+
+        return true;
+    }
+
+    private void RollbackFailedSpawn(PlayerRef player, int team, GameNetworkManager sessionOwner, ReconnectHeldSlot restore)
+    {
+        // Roll the bookkeeping back so a later trigger can retry the spawn cleanly without
+        // leaking a roster slot or consuming the player's reconnect restore.
+        spawnedPlayers.Remove(player);
+        if (playerTeams.Remove(player))
+        {
+            if (team == 1) team1Count--;
+            else if (team == 2) team2Count--;
+        }
+
+        if (restore != null)
+            sessionOwner.ReturnRestore(player, restore);
     }
 
     private void OnPlayerSpawned(NetworkRunner runner, NetworkObject obj, int team,

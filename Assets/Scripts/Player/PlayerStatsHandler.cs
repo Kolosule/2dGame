@@ -265,16 +265,17 @@ public class PlayerStatsHandler : NetworkBehaviour
             progress = RespawnFormula.Progress(match.Phase, match.LiveElapsedSeconds, duration);
         }
 
-        int playerId = Object.InputAuthority.PlayerId;
+        PlayerRef self = Object.InputAuthority;
         float lifePoints = 0f;
         int priorDeaths = 0;
         MatchStatsManager statsManager = MatchStatsManager.Instance;
-        if (statsManager != null)
+        if (statsManager != null && self.IsRealPlayer)
         {
+            int playerId = self.PlayerId;
             lifePoints = statsManager.LifePoints(playerId);
             // ReportDeathToStats has already counted this death, so exclude it.
             if (statsManager.TryGetEntry(playerId, out PlayerStatEntry entry))
-                priorDeaths = entry.Deaths - 1;
+                priorDeaths = Mathf.Max(0, entry.Deaths - 1);
         }
 
         return RespawnFormula.Compute(progress, priorDeaths, lifePoints, new RespawnTuning
@@ -300,8 +301,11 @@ public class PlayerStatsHandler : NetworkBehaviour
         if (MatchStatsManager.Instance == null) return;
 
         PlayerRef self = Object.InputAuthority;
-        MatchStatsManager.Instance.SetDead(self.PlayerId, true);
-        MatchStatsManager.Instance.RecordDeath(self);
+        if (self.IsRealPlayer)
+        {
+            MatchStatsManager.Instance.SetDead(self.PlayerId, true);
+            MatchStatsManager.Instance.RecordDeath(self);
+        }
 
         if (Runner.TryFindObject(lastAttackerId, out NetworkObject attackerObj) && attackerObj != null)
         {
@@ -353,10 +357,11 @@ public class PlayerStatsHandler : NetworkBehaviour
         SpawnImmunityTimer = TickTimer.CreateFromSeconds(Runner, spawnImmunityDuration); // Reset spawn immunity
         hitLedger.Clear(); // fresh life, no stale attacker cooldowns
 
-        if (MatchStatsManager.Instance != null)
+        PlayerRef self = Object.InputAuthority;
+        if (MatchStatsManager.Instance != null && self.IsRealPlayer)
         {
-            MatchStatsManager.Instance.SetDead(Object.InputAuthority.PlayerId, false);
-            MatchStatsManager.Instance.BeginLife(Object.InputAuthority.PlayerId);
+            MatchStatsManager.Instance.SetDead(self.PlayerId, false);
+            MatchStatsManager.Instance.BeginLife(self.PlayerId);
         }
 
         // Teleport to the position chosen at death (RespawnPosition), so it matches where the

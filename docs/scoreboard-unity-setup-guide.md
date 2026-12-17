@@ -14,7 +14,7 @@ Budget ~20 minutes for steps 1–4, then playtest.
 
 | Piece | Where it lives | What it does |
 |---|---|---|
-| `MatchStatsManager` | Scene GameObject | The networked stat table. One row per player, indexed by `PlayerId`. |
+| `MatchStatsManager` | Scene GameObject | The networked stat table: 20 reusable slots mapped to arbitrary non-negative `PlayerId`s via replicated `PlayerStatEntry.PlayerId`. |
 | `ScoreboardPanel` | HUD canvas | Reads the table, sorts **everyone into one list**, paints rows. |
 | `ScoreboardRowView` | Row prefab (built for you) | Paints one player's row: rank, team stripe, self outline, stats. |
 | `ScoreboardInputReader` | Any always-active HUD object | Hold-Tab → show/hide. |

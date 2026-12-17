@@ -755,6 +755,8 @@ public class GameNetworkManager : MonoBehaviour, INetworkRunnerCallbacks
         // needs no grace TickTimer — the match boundary is the timer.
         reconnectRegistry.Clear();
         pendingRestores.Clear();
+        if (MatchStatsManager.Instance != null)
+            MatchStatsManager.Instance.ResetAll();
         // tokensByPlayer is deliberately NOT cleared here: it holds identity, not match state, and
         // its entries belong to players who are still connected. OnPlayerLeft removes each one, so it
         // cannot grow unbounded. Clearing it at the match boundary would leave every player who
@@ -813,8 +815,13 @@ public class GameNetworkManager : MonoBehaviour, INetworkRunnerCallbacks
 
         if (runner.IsServer)
         {
-            // FIRST: preserve their state while the lobby records and the avatar still exist.
+            // FIRST: preserve their state while the lobby records, roster stats slot, and avatar still exist.
             ServerCaptureForReconnect(runner, player);
+
+            // Release the physical roster slot strictly AFTER reconnect state capture so the slot
+            // can be reused by a later joiner without losing the departing player's saved stats.
+            if (MatchStatsManager.Instance != null)
+                MatchStatsManager.Instance.ReleasePlayer(player.PlayerId);
 
             serverLobby.PlayerLeft(player.PlayerId);
             lobbyHandoff.RemovePlayer(player.PlayerId);
