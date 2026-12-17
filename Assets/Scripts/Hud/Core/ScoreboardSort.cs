@@ -1,5 +1,5 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Game.Hud.Core
 {
@@ -57,14 +57,34 @@ namespace Game.Hud.Core
     /// </summary>
     public static class ScoreboardSort
     {
+        private static readonly Comparison<ScoreboardRow> CachedComparison = Compare;
+
+        public static int Compare(ScoreboardRow a, ScoreboardRow b)
+        {
+            int scoreCmp = b.OverallScore.CompareTo(a.OverallScore);
+            if (scoreCmp != 0) return scoreCmp;
+
+            int killsCmp = b.Kills.CompareTo(a.Kills);
+            if (killsCmp != 0) return killsCmp;
+
+            return a.PlayerId.CompareTo(b.PlayerId);
+        }
+
+        /// <summary>Sorts a reusable list in place with zero per-frame heap allocations.</summary>
+        public static void SortInPlace(List<ScoreboardRow> rows)
+        {
+            if (rows == null || rows.Count <= 1) return;
+            rows.Sort(CachedComparison);
+        }
+
         /// <summary>Returns a new sorted list; the input is never reordered.</summary>
         public static List<ScoreboardRow> SortByScoreDescending(IReadOnlyList<ScoreboardRow> rows)
         {
-            return rows
-                .OrderByDescending(r => r.OverallScore)
-                .ThenByDescending(r => r.Kills)
-                .ThenBy(r => r.PlayerId)
-                .ToList();
+            var copy = new List<ScoreboardRow>(rows.Count);
+            for (int i = 0; i < rows.Count; i++)
+                copy.Add(rows[i]);
+            SortInPlace(copy);
+            return copy;
         }
     }
 }

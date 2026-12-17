@@ -132,33 +132,67 @@ public class ScoreboardPanel : MonoBehaviour
 
         foreach (PlayerRef player in manager.Runner.ActivePlayers)
         {
-            if (!manager.TryGetEntry(player.PlayerId, out PlayerStatEntry entry)) continue;
-
-            Color stripe = StripeColorFor(entry.Team);
-
-            rows.Add(new ScoreboardRow
-            {
-                PlayerId = player.PlayerId,
-                Team = entry.Team,
-                DisplayName = entry.DisplayName.Value,
-                IsDead = entry.IsDead,
-                IsCarryingFlag = CTFGameManager.Instance != null && CTFGameManager.Instance.IsCarrying(player),
-                IsLocalPlayer = player == localPlayer,
-                Kills = entry.Kills,
-                Deaths = entry.Deaths,
-                Captures = entry.Captures,
-                CoinsDeposited = entry.CoinsDeposited,
-                FlagCarrySeconds = entry.FlagCarrySeconds,
-                FlagReturns = entry.FlagReturns,
-                TeamColorR = stripe.r,
-                TeamColorG = stripe.g,
-                TeamColorB = stripe.b,
-                OverallScore = ScoreFormula.Compute(entry.Kills, entry.Deaths, entry.CoinsDeposited,
-                    entry.FlagCarrySeconds, entry.FlagReturns, manager.Weights)
-            });
+            if (TryBuildRow(manager, player, localPlayer, out ScoreboardRow row))
+                rows.Add(row);
         }
 
-        PaintPool(ScoreboardSort.SortByScoreDescending(rows));
+        ScoreboardSort.SortInPlace(rows);
+        PaintPool(rows);
+    }
+
+    private bool TryBuildRow(MatchStatsManager manager, PlayerRef player, PlayerRef localPlayer, out ScoreboardRow row)
+    {
+        if (!player.IsRealPlayer || !manager.TryGetEntry(player.PlayerId, out PlayerStatEntry entry))
+        {
+            row = default;
+            return false;
+        }
+
+        Color stripe = StripeColorFor(entry.Team);
+        row = new ScoreboardRow
+        {
+            PlayerId = player.PlayerId,
+            Team = entry.Team,
+            DisplayName = entry.DisplayName.Value,
+            IsDead = entry.IsDead,
+            IsCarryingFlag = CTFGameManager.Instance != null && CTFGameManager.Instance.IsCarrying(player),
+            IsLocalPlayer = player == localPlayer,
+            Kills = entry.Kills,
+            Deaths = entry.Deaths,
+            Captures = entry.Captures,
+            CoinsDeposited = entry.CoinsDeposited,
+            FlagCarrySeconds = entry.FlagCarrySeconds,
+            FlagReturns = entry.FlagReturns,
+            TeamColorR = stripe.r,
+            TeamColorG = stripe.g,
+            TeamColorB = stripe.b,
+            OverallScore = ScoreFormula.Compute(entry.Kills, entry.Deaths, entry.CoinsDeposited,
+                entry.FlagCarrySeconds, entry.FlagReturns, manager.Weights)
+        };
+        return true;
+    }
+
+    /// <summary>
+    /// Paints the explicit active-player roster against <paramref name="manager"/> into the panel UI.
+    /// Used by simulation tests to verify client-visible scoreboard consistency across arbitrary
+    /// nonsequential PlayerIds when Runner.ActivePlayers in GameMode.Single holds only one peer.
+    /// </summary>
+    public void PaintRowsForPlayers(MatchStatsManager manager, IReadOnlyList<PlayerRef> activePlayers, PlayerRef localPlayer)
+    {
+        if (manager == null || manager.Object == null || !manager.Object.IsValid || activePlayers == null) return;
+
+        RefreshTeamColors();
+        PaintTeamScores();
+
+        rows.Clear();
+        for (int i = 0; i < activePlayers.Count; i++)
+        {
+            if (TryBuildRow(manager, activePlayers[i], localPlayer, out ScoreboardRow row))
+                rows.Add(row);
+        }
+
+        ScoreboardSort.SortInPlace(rows);
+        PaintPool(rows);
     }
 
     /// <summary>

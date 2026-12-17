@@ -1,0 +1,32 @@
+{
+    "name": "Game.Stats.Simulation.Tests",
+    "rootNamespace": "",
+    "references": [
+        "Game.Stats.Core",
+        "Game.Hud.Core",
+        "Game.Match.Core",
+        "Game.Net",
+        "Fusion.Unity",
+        "Fusion.Addons.Physics",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "Fusion.Runtime.dll",
+        "Fusion.Common.dll",
+        "Fusion.Sockets.dll",
+        "Fusion.Log.dll",
+        "Fusion.Realtime.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [ "UNITY_INCLUDE_TESTS" ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

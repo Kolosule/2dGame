@@ -119,4 +119,24 @@ public class ScoreboardSortTests
         ScoreboardSort.SortByScoreDescending(input);
         Assert.AreEqual(1, input[0].PlayerId, "original list order must be untouched");
     }
+
+    [Test]
+    public void SortInPlace_MatchesSortByScoreDescending_WithHighNonSequentialPlayerIds()
+    {
+        var list = new List<ScoreboardRow>
+        {
+            Row(48, 30f, kills: 2),
+            Row(21, 30f, kills: 2),
+            Row(20, 30f, kills: 3),
+            Row(19, 55f, kills: 1),
+            Row(250, 30f, kills: 2),
+            Row(0, -10f, kills: 0)
+        };
+        var expected = ScoreboardSort.SortByScoreDescending(list);
+
+        ScoreboardSort.SortInPlace(list);
+
+        Assert.AreEqual(new[] { 19, 20, 21, 48, 250, 0 }, IdsOf(list));
+        Assert.AreEqual(IdsOf(expected), IdsOf(list));
+    }
 }
