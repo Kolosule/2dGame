@@ -122,6 +122,12 @@ public class PlayerStatsHandler : NetworkBehaviour
     {
         if (!HasStateAuthority) return;
 
+        // Ensure invalid flag ownership can never persist while dead, regardless of callback order.
+        if (IsDead)
+        {
+            DropFlagOnDeath();
+        }
+
         // Respawn once the death timer elapses.
         if (IsDead && RespawnTimer.Expired(Runner))
         {
@@ -306,29 +312,13 @@ public class PlayerStatsHandler : NetworkBehaviour
     }
 
     /// <summary>
-    /// Drops the flag if the player is carrying one. Uses the CTFGameManager's cached
-    /// flag references instead of a scene-wide Find in this death hot path.
+    /// Drops any carried flag for this player using CTFGameManager's cached flag references
+    /// (with scene lookup fallback if CTFGameManager is absent).
     /// </summary>
     private void DropFlagOnDeath()
     {
-        if (!HasStateAuthority) return;
-        if (CTFGameManager.Instance == null) return;
-
-        // There are only ever two flags; a player can carry at most one.
-        if (TryDropFlag(CTFGameManager.Instance.Team1Flag)) return;
-        TryDropFlag(CTFGameManager.Instance.Team2Flag);
-    }
-
-    private bool TryDropFlag(Flag flag)
-    {
-        if (flag != null && flag.IsCarriedBy(Object.InputAuthority))
-        {
-            // Direct call, not an RPC: this path is already server-only (DropFlagOnDeath guards
-            // on HasStateAuthority), so an RPC here only round-trips the server to itself.
-            flag.DropFlag();
-            return true;
-        }
-        return false;
+        if (Object == null || !Object.IsValid || !HasStateAuthority) return;
+        CTFGameManager.ClearCarriedFlagsForPlayer(Runner, Object.InputAuthority, gameObject);
     }
 
     // Control freeze itself is gated on the networked IsDead in PlayerController; these RPCs only
@@ -353,6 +343,10 @@ public class PlayerStatsHandler : NetworkBehaviour
             Debug.LogWarning("Respawn called on client - only server can respawn players!");
             return;
         }
+
+        // Defensively clear any carried flag BEFORE reviving or teleporting so invalid flag
+        // ownership can never survive death/respawn or transport a flag to RespawnPosition.
+        DropFlagOnDeath();
 
         CurrentHealth = stats.maxHealth;
         IsDead = false;

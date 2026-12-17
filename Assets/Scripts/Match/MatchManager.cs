@@ -176,7 +176,8 @@ public class MatchManager : NetworkBehaviour
     /// <summary>Server-only. A team carried the enemy flag home while play was active — instant win.</summary>
     public void ReportCapture(Team winningTeam)
     {
-        if (!HasStateAuthority || !MatchRules.IsPlayActive(Phase)) return;
+        if (Object == null || !Object.IsValid || !HasStateAuthority || !MatchRules.IsPlayActive(Phase)) return;
+        if (!TeamUtil.IsPlayerTeam(winningTeam)) return;
         Winner = (byte)TeamUtil.ToNumber(winningTeam);
         EnterPhase(MatchPhase.PostMatch);
     }

@@ -69,6 +69,120 @@ public class CTFGameManager : NetworkBehaviour
     }
 
     /// <summary>
+    /// True when the authoritative match is currently in an active play phase (Live or SuddenDeath).
+    /// </summary>
+    public static bool IsMatchPlayActive()
+    {
+        MatchManager match = MatchManager.Instance;
+        return match != null && match.Object != null && match.Object.IsValid && match.IsPlayActive;
+    }
+
+    /// <summary>
+    /// Validates that <paramref name="candidate"/> is the live, spawned, living canonical player
+    /// avatar for a real connected player on Team1 or Team2.
+    /// </summary>
+    public static bool TryValidatePlayerObject(
+        NetworkRunner runner,
+        GameObject candidate,
+        out NetworkObject playerObj,
+        out PlayerRef playerRef,
+        out Team playerTeam)
+    {
+        playerObj = null;
+        playerRef = PlayerRef.None;
+        playerTeam = Team.None;
+
+        if (runner == null || !runner.IsRunning || candidate == null || !candidate.activeInHierarchy)
+            return false;
+
+        playerObj = candidate.GetComponent<NetworkObject>();
+        if (playerObj == null || !playerObj.IsValid)
+            return false;
+
+        playerRef = playerObj.InputAuthority;
+        bool isRealPlayer = playerRef != PlayerRef.None && playerRef.IsRealPlayer;
+        bool isConnected = isRealPlayer && runner.IsPlayerValid(playerRef);
+        bool isCanonical = isRealPlayer &&
+                           runner.TryGetPlayerObject(playerRef, out NetworkObject registeredObj) &&
+                           registeredObj != null &&
+                           registeredObj.IsValid &&
+                           registeredObj == playerObj;
+
+        PlayerStatsHandler stats = playerObj.GetComponent<PlayerStatsHandler>();
+        PlayerTeamData teamData = playerObj.GetComponent<PlayerTeamData>();
+        playerTeam = teamData != null ? teamData.Team : Team.None;
+
+        return FlagInteractionGate.IsPlayerEligible(
+            hasStateAuthority: runner.IsServer || runner.IsSharedModeMasterClient || runner.GameMode == GameMode.Single,
+            isRealPlayer: isRealPlayer,
+            isConnectedPlayer: isConnected,
+            isSpawnedCanonicalPlayer: isCanonical && stats != null,
+            isDead: stats == null || stats.IsDead,
+            currentHealth: stats != null ? stats.CurrentHealth : 0f,
+            playerTeamNumber: TeamUtil.ToNumber(playerTeam));
+    }
+
+    /// <summary>
+    /// Validates that <paramref name="playerRef"/> resolves to a live, spawned, living canonical
+    /// player avatar on Team1 or Team2.
+    /// </summary>
+    public static bool TryValidatePlayer(
+        NetworkRunner runner,
+        PlayerRef playerRef,
+        out NetworkObject playerObj,
+        out Team playerTeam)
+    {
+        playerObj = null;
+        playerTeam = Team.None;
+
+        if (runner == null || !runner.IsRunning || playerRef == PlayerRef.None || !playerRef.IsRealPlayer)
+            return false;
+
+        if (!runner.IsPlayerValid(playerRef))
+            return false;
+
+        if (!runner.TryGetPlayerObject(playerRef, out NetworkObject registeredObj) ||
+            registeredObj == null ||
+            !registeredObj.IsValid ||
+            registeredObj.InputAuthority != playerRef)
+        {
+            return false;
+        }
+
+        return TryValidatePlayerObject(runner, registeredObj.gameObject, out playerObj, out _, out playerTeam);
+    }
+
+    /// <summary>
+    /// Defensively drops any flag currently held by <paramref name="player"/> (or bound to
+    /// <paramref name="playerObject"/>), using cached CTFGameManager references when available
+    /// and falling back to scene Flag lookup otherwise.
+    /// </summary>
+    public static void ClearCarriedFlagsForPlayer(
+        NetworkRunner runner,
+        PlayerRef player,
+        GameObject playerObject = null)
+    {
+        if (Instance != null && Instance.Object != null && Instance.Object.IsValid && Instance.HasStateAuthority)
+        {
+            Instance.DropFlagsCarriedBy(player, playerObject);
+            return;
+        }
+
+        if (runner == null || !runner.IsRunning) return;
+
+        Flag[] flags = FindObjectsByType<Flag>(FindObjectsSortMode.None);
+        for (int i = 0; i < flags.Length; i++)
+        {
+            Flag flag = flags[i];
+            if (flag != null && flag.Object != null && flag.Object.IsValid &&
+                flag.HasStateAuthority && flag.IsHeldByPlayer(player, playerObject))
+            {
+                flag.DropFlag();
+            }
+        }
+    }
+
+    /// <summary>
     /// Find flag objects in the scene
     /// </summary>
     private void FindFlags()
@@ -76,9 +190,11 @@ public class CTFGameManager : NetworkBehaviour
         Flag[] flags = FindObjectsByType<Flag>(FindObjectsSortMode.None);
         foreach (Flag flag in flags)
         {
-            if (flag.OwningTeam == "Team1" || flag.OwningTeam == "Blue")
+            if (flag == null) continue;
+            Team owner = flag.OwningTeamEnum;
+            if (owner == Team.Team1)
                 team1Flag = flag;
-            else if (flag.OwningTeam == "Team2" || flag.OwningTeam == "Red")
+            else if (owner == Team.Team2)
                 team2Flag = flag;
         }
 
@@ -89,25 +205,71 @@ public class CTFGameManager : NetworkBehaviour
             Debug.LogError("Team2 flag not found!");
     }
 
+    private bool EnsureFlagsResolved()
+    {
+        if (team1Flag == null || team2Flag == null)
+            FindFlags();
+        return team1Flag != null && team2Flag != null;
+    }
+
+    /// <summary>
+    /// Drops any flag currently carried by <paramref name="player"/> (checking both flags).
+    /// </summary>
+    public void DropFlagsCarriedBy(PlayerRef player, GameObject playerObject = null)
+    {
+        if (Object == null || !Object.IsValid || !HasStateAuthority) return;
+        EnsureFlagsResolved();
+
+        if (team1Flag != null && team1Flag.IsHeldByPlayer(player, playerObject))
+            team1Flag.DropFlag();
+
+        if (team2Flag != null && team2Flag.IsHeldByPlayer(player, playerObject))
+            team2Flag.DropFlag();
+    }
+
     /// <summary>
     /// SERVER: Event-driven capture check. Called from a base trigger when a player enters
     /// their own base. A team scores by carrying the ENEMY flag into their base while their
     /// own flag is at home - no per-tick distance polling required.
     /// </summary>
-    public void OnCarrierEnteredBase(PlayerRef carrier, Team baseTeam)
+    public void OnCarrierEnteredBase(PlayerRef carrier, Team baseTeam, GameObject carrierObject = null)
     {
-        if (!HasStateAuthority) return;
-        if (MatchManager.Instance == null || !MatchManager.Instance.IsPlayActive) return;
-        if (team1Flag == null || team2Flag == null) return;
+        if (Object == null || !Object.IsValid || !HasStateAuthority) return;
+        if (!EnsureFlagsResolved()) return;
+
+        bool playActive = IsMatchPlayActive();
+        bool carrierEligible = TryValidatePlayer(Runner, carrier, out _, out Team carrierTeam);
+
+        // Reject dead, disconnected, despawned, or invalid carriers and immediately clean up
+        // any invalid flag ownership they might still hold.
+        if (!carrierEligible)
+        {
+            DropFlagsCarriedBy(carrier, carrierObject);
+            return;
+        }
+
+        if (!playActive) return;
 
         if (baseTeam == Team.Team1 &&
-            team2Flag.IsCarriedBy(carrier) && team1Flag.State == Flag.FlagState.AtHome)
+            FlagInteractionGate.CanCaptureFlag(
+                playActive,
+                carrierEligible,
+                TeamUtil.ToNumber(carrierTeam),
+                TeamUtil.ToNumber(Team.Team1),
+                team2Flag.IsCarriedBy(carrier),
+                team1Flag.State == Flag.FlagState.AtHome))
         {
             if (MatchStatsManager.Instance != null) MatchStatsManager.Instance.RecordCapture(carrier);
             MatchManager.Instance.ReportCapture(Team.Team1);
         }
         else if (baseTeam == Team.Team2 &&
-            team1Flag.IsCarriedBy(carrier) && team2Flag.State == Flag.FlagState.AtHome)
+            FlagInteractionGate.CanCaptureFlag(
+                playActive,
+                carrierEligible,
+                TeamUtil.ToNumber(carrierTeam),
+                TeamUtil.ToNumber(Team.Team2),
+                team1Flag.IsCarriedBy(carrier),
+                team2Flag.State == Flag.FlagState.AtHome))
         {
             if (MatchStatsManager.Instance != null) MatchStatsManager.Instance.RecordCapture(carrier);
             MatchManager.Instance.ReportCapture(Team.Team2);
@@ -122,8 +284,8 @@ public class CTFGameManager : NetworkBehaviour
     /// </summary>
     public void OnFlagReturnedHome()
     {
-        if (!HasStateAuthority) return;
-        if (MatchManager.Instance != null && !MatchManager.Instance.IsPlayActive) return;
+        if (Object == null || !Object.IsValid || !HasStateAuthority) return;
+        if (!IsMatchPlayActive()) return;
 
         if (homeBases == null || homeBases.Length == 0)
             homeBases = FindObjectsByType<NetworkedHomeBase>(FindObjectsSortMode.None);

@@ -118,13 +118,11 @@ public class NetworkedSpawnManager : NetworkBehaviour, INetworkRunnerCallbacks
         // Drop any flag they were carrying FIRST (while the avatar still exists, so the flag
         // lands at their last position and the carrier-marker cleanup can still run), then
         // despawn the avatar so it doesn't linger as a frozen zombie.
-        foreach (var flag in FindObjectsByType<Flag>(FindObjectsSortMode.None))
-        {
-            if (flag.IsCarriedBy(player))
-                flag.DropFlag();
-        }
+        runner.TryGetPlayerObject(player, out NetworkObject playerObject);
+        CTFGameManager.ClearCarriedFlagsForPlayer(
+            runner, player, playerObject != null ? playerObject.gameObject : null);
 
-        if (runner.TryGetPlayerObject(player, out NetworkObject playerObject))
+        if (playerObject != null)
         {
             // A disconnect costs exactly what a death costs: scatter carried coins back into the
             // world at the last position, mirroring PlayerStatsHandler.Die. Without this a leaving
@@ -133,6 +131,7 @@ public class NetworkedSpawnManager : NetworkBehaviour, INetworkRunnerCallbacks
             if (inventory != null)
                 inventory.OnPlayerDeath(playerObject.transform.position);
 
+            runner.SetPlayerObject(player, null);
             runner.Despawn(playerObject);
         }
 
@@ -257,6 +256,10 @@ public class NetworkedSpawnManager : NetworkBehaviour, INetworkRunnerCallbacks
     private void OnPlayerSpawned(NetworkRunner runner, NetworkObject obj, int team,
                                  ReconnectHeldSlot restore)
     {
+        // Defensively clear any stale flag association for this PlayerRef before registering
+        // the newly spawned avatar.
+        CTFGameManager.ClearCarriedFlagsForPlayer(runner, obj.InputAuthority);
+
         // Register this object as the player's canonical player-object. Fusion replicates the
         // association to every peer, so Runner.TryGetPlayerObject(playerRef) resolves on clients
         // (not just the host). CTF flag carrier resolution (Flag.cs) depends on this; without it
