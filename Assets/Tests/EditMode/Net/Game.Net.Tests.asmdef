@@ -3,6 +3,8 @@
     "rootNamespace": "",
     "references": [
         "Game.Net",
+        "Fusion.Unity",
+        "Fusion.Unity.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
@@ -13,7 +15,12 @@
     "allowUnsafeCode": false,
     "overrideReferences": true,
     "precompiledReferences": [
-        "nunit.framework.dll"
+        "nunit.framework.dll",
+        "Fusion.Runtime.dll",
+        "Fusion.Common.dll",
+        "Fusion.Sockets.dll",
+        "Fusion.Log.dll",
+        "Fusion.Realtime.dll"
     ],
     "autoReferenced": false,
     "defineConstraints": [
